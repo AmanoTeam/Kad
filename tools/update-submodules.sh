@@ -8,7 +8,6 @@ declare -ra targets=(
 	'brotli'
 	'c-ares'
 	'cabundle'
-	'jansson'
 	'whereami'
 	'jemalloc'
 	'libevent'

@@ -35,9 +35,6 @@
 #include "callbacks.h"
 #include "transferdata.h"
 
-#if defined(KAD_CAPTURE)
-	#include "capture.h"
-#endif
 #include "errors.h"
 #include "systemerror.h"
 #include "resources.h"
@@ -1644,11 +1641,6 @@ static int client_start_transfer(transferdata_t* const data) {
 
 	CURLMcode code = CURLM_OK;
 
-	#if defined(KAD_CAPTURE)
-		/* capturing is best-effort, failures never affect the request being forwarded */
-		capture_init(&data->capture, &data->request);
-	#endif
-
 	curl = curl_easy_init();
 
 	if (curl == NULL) {
@@ -1774,29 +1766,9 @@ static int client_start_transfer(transferdata_t* const data) {
 		goto end;
 	}
 
-	#if defined(KAD_CAPTURE)
-		/* route cURL's verbose output to the debug callback so the outgoing
-		   request headers can be captured */
-
-		if (curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L) != CURLE_OK) {
-			err = KADERR_CURL_SETOPT_FAILURE;
-			goto end;
-		}
-
-		if (curl_easy_setopt(curl, CURLOPT_DEBUGFUNCTION, debug_callback) != CURLE_OK) {
-			err = KADERR_CURL_SETOPT_FAILURE;
-			goto end;
-		}
-
-		if (curl_easy_setopt(curl, CURLOPT_DEBUGDATA, (void*) data) != CURLE_OK) {
-			err = KADERR_CURL_SETOPT_FAILURE;
-			goto end;
-		}
-	#else
-		if (loglevel_get() == LOG_VERBOSE) {
-			curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-		}
-	#endif
+	if (loglevel_get() == LOG_VERBOSE) {
+		curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+	}
 
 	/* Advertise all compression algorithms supported by curl and let it transparently decode the response body */
 	if (curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "") != CURLE_OK) {
@@ -2041,10 +2013,6 @@ static int client_start_transfer(transferdata_t* const data) {
 
 	if (code != CURLM_OK) {
 		loggln(LOG_ERROR, "[error] could not add handle to multi stack: %s", curl_multi_strerror(code));
-
-		#if defined(KAD_CAPTURE)
-			capture_end(&data->capture, curl);
-		#endif
 
 		curl_easy_cleanup(curl);
 		curl = NULL;
@@ -2575,10 +2543,6 @@ static int client_reset(transferdata_t* const data) {
 	memset(&data->chunked, 0, sizeof(data->chunked));
 
 	buffer_free(&data->buffer);
-
-	#if defined(KAD_CAPTURE)
-		capture_close(&data->capture);
-	#endif
 
 	data->remaining = 0;
 	data->request_size = 0;
@@ -3256,10 +3220,6 @@ static void curl_check_completed(void) {
 			   now. The handle must stay on the multi stack, as removing a
 			   connect-only handle would close its connection */
 
-			#if defined(KAD_CAPTURE)
-				capture_end(&data->capture, msg->easy_handle);
-			#endif
-
 			if (data->ws_context == NULL) {
 				/* the socket of the upstream connection was never seen by
 				   the socket callback; take it from the transfer info */
@@ -3330,10 +3290,6 @@ static void curl_check_completed(void) {
 
 			loggln(LOG_ERROR, "[error] could not add handle to multi stack: %s", curl_multi_strerror(code));
 		}
-
-		#if defined(KAD_CAPTURE)
-			capture_end(&data->capture, msg->easy_handle);
-		#endif
 
 		const CURLcode result = msg->data.result;
 

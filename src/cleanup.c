@@ -8,10 +8,6 @@
 #include "transferdata.h"
 #include "buffer.h"
 
-#if defined(KAD_CAPTURE)
-	#include "capture.h"
-#endif
-
 void __curl_slist_free_all(struct curl_slist** ptr) {
 	curl_slist_free_all(*ptr);
 }
@@ -60,10 +56,6 @@ void transferdata_close(transferdata_t* const data) {
 	buffer_free(&data->ws_pending);
 
 	free(data->hostname);
-
-	#if defined(KAD_CAPTURE)
-		capture_close(&data->capture);
-	#endif
 
 	free(data);
 

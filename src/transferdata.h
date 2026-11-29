@@ -11,10 +11,6 @@
 #include "http.h"
 #include "buffer.h"
 
-#if defined(KAD_CAPTURE)
-	#include "capture.h"
-#endif
-
 struct event;
 
 struct curl_socket_context;
@@ -52,9 +48,6 @@ struct transferdata {
 	struct phr_chunked_decoder chunked;
 	struct curl_slist* headers;
 	CURL* curl;
-#if defined(KAD_CAPTURE)
-	capture_t capture;
-#endif
 	int fd;
 	int flags;
 	int wait;
