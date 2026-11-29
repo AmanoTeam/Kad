@@ -1637,7 +1637,7 @@ static int client_start_transfer(transferdata_t* const data) {
 
 	static char curl_error_message[CURL_ERROR_SIZE] = {0};
 
-	CURL* curl __curl_easy_cleanup__ = NULL;
+	CURL* curl = NULL;
 
 	CURLMcode code = CURLM_OK;
 
@@ -2014,9 +2014,6 @@ static int client_start_transfer(transferdata_t* const data) {
 	if (code != CURLM_OK) {
 		loggln(LOG_ERROR, "[error] could not add handle to multi stack: %s", curl_multi_strerror(code));
 
-		curl_easy_cleanup(curl);
-		curl = NULL;
-
 		err = -1;
 		goto end;
 	}
@@ -2027,6 +2024,7 @@ static int client_start_transfer(transferdata_t* const data) {
 	data->state = CLIENT_STATE_FORWARD;
 
 	end:;
+	curl_easy_cleanup(curl);
 
 	return err;
 

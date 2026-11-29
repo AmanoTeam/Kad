@@ -12,6 +12,4 @@ typedef struct buffer_t buffer_t;
 
 void buffer_free(buffer_t* const buffer);
 
-#define __buffer_free__ __attribute__((__cleanup__(buffer_free)))
-
 #endif

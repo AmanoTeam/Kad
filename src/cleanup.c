@@ -8,26 +8,6 @@
 #include "transferdata.h"
 #include "buffer.h"
 
-void __curl_slist_free_all(struct curl_slist** ptr) {
-	curl_slist_free_all(*ptr);
-}
-
-void __close(int* ptr) {
-	evutil_closesocket(*ptr);
-}
-
-void __http_object_free(http_object_t* ptr) {
-	http_object_free(ptr);
-}
-
-void __ssl_close(ssl_context_t* ptr) {
-	ssl_close(ptr);
-}
-
-void __curl_easy_cleanup(CURL** ptr) {
-	curl_easy_cleanup(*ptr);
-}
-
 void transferdata_close(transferdata_t* const data) {
 
 	if (data == NULL) {
@@ -59,8 +39,4 @@ void transferdata_close(transferdata_t* const data) {
 
 	free(data);
 
-}
-
-void __transferdata_close(transferdata_t** ptr) {
-	transferdata_close(*ptr);
 }

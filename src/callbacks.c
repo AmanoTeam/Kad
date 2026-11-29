@@ -6,7 +6,6 @@
 #include <curl/curl.h>
 #include <event2/util.h>
 
-#include "cleanup.h"
 #include "callbacks.h"
 #include "client.h"
 #include "constants.h"
@@ -100,7 +99,7 @@ size_t header_callback(char* buffer, size_t size, size_t nitems, void* userdata)
 
 	transferdata_t* const data = (transferdata_t*) userdata;
 
-	http_object_t response __http_object_free__ = {0};
+	http_object_t response = {0};
 
 	int status = 0;
 
@@ -295,6 +294,8 @@ size_t header_callback(char* buffer, size_t size, size_t nitems, void* userdata)
 	if (line != NULL) {
 		free(line);
 	}
+
+	http_object_free(&response);
 
 	if (status != 0) {
 		return CURL_WRITEFUNC_ERROR;
