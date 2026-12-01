@@ -24,6 +24,10 @@
 
 #define USHIM_MAX_QUERY (4096)
 
+#define USHIM_QUERY_TIMEOUT_MS (7000)
+
+#define USHIM_MAX_INFLIGHT (4096)
+
 #define USHIM_RCODE_SERVFAIL (2)
 
 #define USHIM_INVALID_SOCK ((evutil_socket_t) -1)
@@ -33,6 +37,8 @@ struct shim_query {
 	socklen_t client_len;
 	
 	uint16_t id;
+	int async_id;
+	struct event* timer;
 	size_t query_len;
 	size_t question_end;
 	uint8_t query[USHIM_MAX_QUERY];
@@ -43,6 +49,10 @@ static evutil_socket_t shim_sock = USHIM_INVALID_SOCK;
 static uint16_t shim_port = 0;
 
 static struct event* shim_sock_event = NULL;
+
+static struct event_base* shim_base = NULL;
+
+static size_t shim_inflight = 0;
 
 static const char* shim_sock_error(void) {
 	
@@ -153,6 +163,16 @@ static void resolve_callback(
 	
 	(void) was_ratelimited;
 	
+	if (query->timer != NULL) {
+		event_free(query->timer);
+		
+		query->timer = NULL;
+	}
+	
+	if (shim_inflight > 0) {
+		shim_inflight--;
+	}
+	
 	if (rcode == 0 && sec != 1 && packet != NULL && packet_len >= 12) {
 		uint8_t* const pkt = malloc((size_t) packet_len);
 		
@@ -174,6 +194,37 @@ static void resolve_callback(
 		}
 		
 		send_error(query, USHIM_RCODE_SERVFAIL);
+	}
+	
+	free(query);
+	
+}
+
+static void shim_timeout_cb(evutil_socket_t fd, const short events, void* const arg) {
+	
+	struct shim_query* const query = (struct shim_query* const) arg;
+	
+	(void) fd;
+	(void) events;
+	
+	const int rc = ub_cancel(shim_ctx, query->async_id);
+	
+	event_free(query->timer);
+	
+	query->timer = NULL;
+	
+	loggln(LOG_VERBOSE, "[unbound-shim] query %d timed out", query->async_id);
+	
+	send_error(query, USHIM_RCODE_SERVFAIL);
+	
+	if (rc != UB_NOERROR) {
+		loggln(LOG_WARN, "[unbound-shim] could not cancel a timed out query: %s", ub_strerror(rc));
+		
+		return;
+	}
+	
+	if (shim_inflight > 0) {
+		shim_inflight--;
 	}
 	
 	free(query);
@@ -232,14 +283,51 @@ static void shim_udp_callback(evutil_socket_t fd, const short events, void* cons
 		query->client = client;
 		query->client_len = client_len;
 		query->id = (uint16_t) ((buf[0] << 8) | buf[1]);
+		query->async_id = -1;
+		query->timer = NULL;
 		query->query_len = (size_t) size;
 		
 		memcpy(query->query, buf, (size_t) size);
 		
-		rc = ub_resolve_event(shim_ctx, name, qtype, qclass, query, resolve_callback, NULL);
+		if (shim_inflight >= USHIM_MAX_INFLIGHT) {
+			loggln(LOG_VERBOSE, "[unbound-shim] too many queries in flight");
+			
+			send_error(query, USHIM_RCODE_SERVFAIL);
+			free(query);
+			
+			continue;
+		}
+		
+		query->timer = evtimer_new(shim_base, shim_timeout_cb, query);
+		
+		if (query->timer == NULL) {
+			loggln(LOG_WARN, "[unbound-shim] could not create a query timeout timer");
+			
+			send_error(query, USHIM_RCODE_SERVFAIL);
+			free(query);
+			
+			continue;
+		}
+		
+		{
+			struct timeval tv = {USHIM_QUERY_TIMEOUT_MS / 1000, (USHIM_QUERY_TIMEOUT_MS % 1000) * 1000};
+			
+			evtimer_add(query->timer, &tv);
+		}
+		
+		shim_inflight++;
+		
+		rc = ub_resolve_event(shim_ctx, name, qtype, qclass, query, resolve_callback, &query->async_id);
 		
 		if (rc != 0) {
 			loggln(LOG_WARN, "[unbound-shim] ub_resolve_event() failed for %s: %s", name, ub_strerror(rc));
+			
+			event_free(query->timer);
+			query->timer = NULL;
+			
+			if (shim_inflight > 0) {
+				shim_inflight--;
+			}
 			
 			send_error(query, USHIM_RCODE_SERVFAIL);
 			free(query);
@@ -310,6 +398,8 @@ uint16_t unbound_shim_start(struct event_base* const event_base) {
 		
 		return shim_port;
 	}
+	
+	shim_base = event_base;
 	
 	shim_ctx = ub_ctx_create_event(event_base);
 	
@@ -412,6 +502,7 @@ error:
 	
 	shim_sock = USHIM_INVALID_SOCK;
 	shim_port = 0;
+	shim_base = NULL;
 	
 	return 0;
 	
@@ -433,5 +524,6 @@ void unbound_shim_stop(void) {
 	
 	ub_ctx_delete(shim_ctx);
 	shim_ctx = NULL;
+	shim_base = NULL;
 	
 }
