@@ -1126,6 +1126,13 @@ static void client_destroy(transferdata_t* const data) {
 		ws_kill(data);
 	}
 
+	if (data->curl != NULL) {
+		curl_multi_remove_handle(curl_multi, data->curl);
+		curl_easy_cleanup(data->curl);
+
+		data->curl = NULL;
+	}
+
 	transferdata_close(data);
 }
 
