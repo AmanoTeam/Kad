@@ -52,7 +52,7 @@
 static const char KAD_DEFAULT_LISTEN_ADDRESS[] = "127.0.0.1";
 
 #define KAD_DEFAULT_LISTEN_PORT (4000)
-#define KAD_DEFAULT_LISTEN_BACKLOG (100)
+#define KAD_DEFAULT_LISTEN_BACKLOG (4096)
 
 #define KAD_RETRY_MIN (0)
 #define KAD_RETRY_MAX (32)
@@ -3457,15 +3457,6 @@ static void accept_event_cb(evutil_socket_t listenfd, short events, void* arg) {
 }
 
 int kad_main(int argc, argv_t** argv) {
-	/*
-	const struct sigaction action = {
-		.sa_handler = &sigint_handler
-	};
-	
-	if (sigaction(SIGINT, &action, NULL) < 0) {
-		abort_with_perror("sigaction()");
-	}
-	*/
 	
 	#if !defined(_WIN32)
 		struct sigaction sigpipe_action;
@@ -3558,7 +3549,6 @@ int kad_main(int argc, argv_t** argv) {
 		return EXIT_FAILURE;
 	}
 
-	curl_multi_setopt(curl_multi, CURLMOPT_MAXCONNECTS, 32L);
 	curl_multi_setopt(curl_multi, CURLMOPT_SOCKETFUNCTION, curl_handle_socket);
 	curl_multi_setopt(curl_multi, CURLMOPT_TIMERFUNCTION, curl_handle_timeout);
 
