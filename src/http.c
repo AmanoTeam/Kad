@@ -293,7 +293,7 @@ static void http_headers_free(http_headers_t* const headers) {
 
 static void http_body_free(http_body_t* const body) {
 	
-	if (body->size < 1) {
+	if (body->content == NULL) {
 		return;
 	}
 	
