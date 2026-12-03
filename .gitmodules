@@ -7,9 +7,6 @@
 [submodule "submodules/zlib"]
 	path = submodules/zlib
 	url = https://github.com/madler/zlib
-[submodule "submodules/curl-impersonate"]
-	path = submodules/curl-impersonate
-	url = https://github.com/Kartatz/curl-impersonate
 [submodule "submodules/boringssl"]
 	path = submodules/boringssl
 	url = https://github.com/google/boringssl
@@ -46,3 +43,6 @@
 [submodule "submodules/jemalloc"]
 	path = submodules/jemalloc
 	url = https://github.com/jemalloc/jemalloc.git
+[submodule "submodules/curl-impersonate"]
+	path = submodules/curl-impersonate
+	url = https://github.com/lexiforest/curl-impersonate

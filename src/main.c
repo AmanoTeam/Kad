@@ -15,6 +15,7 @@
 #if !defined(_WIN32)
 	#include <arpa/inet.h>
 	#include <netinet/in.h>
+	#include <netinet/tcp.h>
 	#include <netdb.h>
 #endif
 
@@ -3298,6 +3299,10 @@ static void accept_event_cb(evutil_socket_t listenfd, short events, void* arg) {
 
 			continue;
 		}
+
+		int nodelay = 1;
+
+		setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, (const char*) &nodelay, sizeof(nodelay));
 
 		status = getnameinfo((struct sockaddr*) &client_address, client_address_size, host, sizeof(host), servname, sizeof(servname), NI_NUMERICHOST | NI_NUMERICSERV);
 
