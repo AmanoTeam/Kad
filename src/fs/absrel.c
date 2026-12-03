@@ -2,8 +2,8 @@
 	#include <ctype.h>
 #endif
 
-#include "sep.h"
-#include "absrel.h"
+#include "fs/sep.h"
+#include "fs/absrel.h"
 
 int isabsolute(const char* const path) {
 	

@@ -3,7 +3,11 @@
 
 #include <stdlib.h>
 
-#include "errors.h"
+#define ARGPARSE_ERR_SUCCESS 0 /* Success */
+#define ARGPARSE_ERR_EOF 1 /* No more arguments to parse */
+#define ARGPARSE_ERR_MEM_ALLOC_FAILURE -1 /* Could not allocate memory */
+#define ARGPARSE_ERR_VALUE_UNEXPECTED -2 /* Got an unexpected value while parsing the command-line arguments */
+#define ARGPARSE_ERR_ARGUMENT_EMPTY -3 /* Got an empty argument while parsing the command-line arguments */
 
 #if defined(_WIN32) && defined(_UNICODE)
 	#define argv_t wchar_t
@@ -45,13 +49,13 @@ struct ArgumentParser {
 typedef struct ArgumentParser argparse_t;
 
 int argparse_init(
-	argparse_t* const parser,
+	argparse_t* const argparser,
 	const int argc,
 	argv_t** const argv
 );
 
-const arg_t* argparse_getnext(argparse_t* const parser);
+const arg_t* argparse_getnext(argparse_t* const argparser);
 
-void argparse_free(argparse_t* const parser);
+void argparse_free(argparse_t* const argparser);
 
 #endif

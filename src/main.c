@@ -43,9 +43,7 @@
 #include "logging.h"
 #include "unboundshim.h"
 
-#include "fstream.h"
-#include "getexec.h"
-#include "sep.h"
+#include "sslcerts.h"
 
 #define KAD_DEFAULT_IMPERSONATE_TARGET "chrome116"
 
@@ -84,14 +82,6 @@ static const char* const IMPERSONATE_HEADERS[] = {
 	"User-Agent",
 	"X-Requested-With"
 };
-
-static const char CA_CERT_FILENAME[] =
-	PATHSEP_M
-	"etc"
-	PATHSEP_M
-	"tls"
-	PATHSEP_M
-	"cert.pem";
 
 static char* ca_bundle_global = NULL;
 
@@ -872,118 +862,6 @@ static int retry_limit = KAD_RETRY_MIN;
 
 static int ssl_verify = 1;
 
-static int load_ssl_certificates(const char* const cacert) {
-	/*
-	Locates the CA certificate bundle file for cURL to use.
-	
-	If 'cacert' is not empty, it is used as the path to the
-	CA certificate bundle instead of the default one.
-	
-	Returns (0) on success, (-1) on error.
-	*/
-
-	int err = KADERR_SUCCESS;
-
-	char* app_directory = NULL;
-	char* ca_bundle = NULL;
-
-	fstream_t* stream = NULL;
-
-	int64_t file_size = 0;
-
-	system_error_t error = {0};
-
-	if (*cacert != '\0') {
-		ca_bundle = strdup(cacert);
-
-		if (ca_bundle == NULL) {
-			error = get_system_error();
-			loggln(LOG_ERROR, "[error] could not allocate memory: %s", error.message);
-
-			err = KADERR_MEMORY_ALLOCATE_FAILURE;
-			goto end;
-		}
-	} else {
-		app_directory = get_app_directory();
-
-		if (app_directory == NULL) {
-			loggln(LOG_ERROR, "[error] could not get application directory: %s", strkaderr(KADERR_FS_GET_APP_DIRECTORY_FAILURE));
-
-			err = KADERR_FS_GET_APP_DIRECTORY_FAILURE;
-			goto end;
-		}
-
-		ca_bundle = curl_maprintf("%s%s", app_directory, CA_CERT_FILENAME);
-
-		if (ca_bundle == NULL) {
-			error = get_system_error();
-			loggln(LOG_ERROR, "[error] could not allocate memory: %s", error.message);
-
-			err = KADERR_MEMORY_ALLOCATE_FAILURE;
-			goto end;
-		}
-
-		free(app_directory);
-		app_directory = NULL;
-	}
-	
-	stream = fstream_open(ca_bundle, FSTREAM_READ);
-	
-	if (stream == NULL) {
-		error = get_system_error();
-		loggln(LOG_ERROR, "[error] could not open file at '%s': %s", ca_bundle, error.message);
-		
-		err = KADERR_FSTREAM_OPEN_FAILURE;
-		goto end;
-	}
-	
-	file_size = fstream_size(stream);
-	
-	if (file_size == FSTREAM_ERROR) {
-		error = get_system_error();
-		loggln(LOG_ERROR, "[error] could not get file size of '%s': %s", ca_bundle, error.message);
-		
-		fstream_close(stream);
-		stream = NULL;
-		
-		err = KADERR_FSTREAM_TELL_FAILURE;
-		goto end;
-	}
-	
-	if (file_size == 0) {
-		loggln(LOG_ERROR, "[error] file at '%s' is empty", ca_bundle);
-		
-		fstream_close(stream);
-		stream = NULL;
-		
-		err = KADERR_FSTREAM_READ_EMPTY_FILE;
-		goto end;
-	}
-	
-	if (fstream_close(stream) == FSTREAM_ERROR) {
-		error = get_system_error();
-		loggln(LOG_ERROR, "[error] could not close file at '%s': %s", ca_bundle, error.message);
-		
-		stream = NULL;
-		
-		err = KADERR_FSTREAM_CLOSE_FAILURE;
-		goto end;
-	}
-	
-	stream = NULL;
-	
-	ca_bundle_global = ca_bundle;
-	ca_bundle = NULL;
-	
-	end:;
-	
-	free(app_directory);
-	free(ca_bundle);
-	
-	return err;
-
-}
-
 #define CLIENT_OUTPUT_MAX_SIZE (1024 * 1024)
 #define CLIENT_OUTPUT_MIN_SIZE (256 * 1024)
 
@@ -1763,7 +1641,12 @@ static int client_start_transfer(transferdata_t* const data) {
 			err = KADERR_CURL_SETOPT_FAILURE;
 			goto end;
 		}
-	} else if (curl_easy_setopt(curl, CURLOPT_CAINFO, ca_bundle_global) != CURLE_OK) {
+	} else if (ca_bundle_global != NULL) {
+		if (curl_easy_setopt(curl, CURLOPT_CAINFO, ca_bundle_global) != CURLE_OK) {
+			err = KADERR_CURL_SETOPT_FAILURE;
+			goto end;
+		}
+	} else if (sslcerts_load_certificates(curl) != SSLCERTS_SUCCESS) {
 		err = KADERR_CURL_SETOPT_FAILURE;
 		goto end;
 	}
@@ -3475,7 +3358,6 @@ int kad_main(int argc, argv_t** argv) {
 
 	char address[512] = {0};
 	char loglevel[16] = "verbose";
-	char cacert[4096] = {0};
 
 	const int reuseaddr = 1;
 
@@ -3765,17 +3647,17 @@ int kad_main(int argc, argv_t** argv) {
 				return EXIT_FAILURE;
 			}
 
-			size = strlen(argument->value);
+			free(ca_bundle_global);
+			ca_bundle_global = strdup(argument->value);
 
-			if (size > (sizeof(cacert) - 1)) {
-				loggln(LOG_ERROR, "[error] cacert path exceeds max buffer size: %s", argument->value);
+			if (ca_bundle_global == NULL) {
+				error = get_system_error();
+				loggln(LOG_ERROR, "[error] could not allocate memory: %s", error.message);
 
 				argparse_free(&argparse);
 
 				return EXIT_FAILURE;
 			}
-
-			strcpy(cacert, argument->value);
 		} else if (strcmp(argument->key, "k") == 0 || strcmp(argument->key, "insecure") == 0) {
 			ssl_verify = 0;
 		} else if (strcmp(argument->key, "v") == 0 || strcmp(argument->key, "version") == 0) {
@@ -3873,16 +3755,6 @@ int kad_main(int argc, argv_t** argv) {
 	}
 	
 	loglevel_set(level);
-
-	if (ssl_verify) {
-		err = load_ssl_certificates(cacert);
-
-		if (err != KADERR_SUCCESS) {
-			loggln(LOG_ERROR, "[error] could not load CA bundle: %s", strkaderr(err));
-
-			return err;
-		}
-	}
 
 	memset(&addr_in, 0, sizeof(addr_in));
 	
@@ -3989,6 +3861,10 @@ int kad_main(int argc, argv_t** argv) {
 	event_base_free(event_base);
 
 	curl_global_cleanup();
+
+	sslcerts_unload_certificates();
+
+	free(ca_bundle_global);
 
 	return EXIT_SUCCESS;
 
