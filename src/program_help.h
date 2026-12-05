@@ -17,13 +17,13 @@ This file is auto-generated. Use the tool at ../tools/program_help.h.py to regen
 	"  --host HOST          Bind socket to this host. [default: 127.0.0.1]\n"\
 	"  --port PORT          Bind socket to this port. [default: 4000]\n"\
 	"  --target TARGET      Impersonate this target. [default: chrome116]\n"\
-	"  --platform PLATFORM  Impersonate this platform when the target is a generic Chrome, Edge or Firefox target (e.g. chrome131). Valid platforms: 'windows', 'macos', 'linux', 'android'.\n"\
+	"  --platform PLATFORM  Impersonate this platform. Valid platforms: 'windows', 'macos', 'linux', 'android'.\n"\
 	"  --loglevel LOGLEVEL  Set output verbosity. Valid levels: 'quiet', 'standard', 'warning', 'error', 'info', 'verbose'. [default: verbose]\n"\
 	"  --proxy URL          Forward all requests through this proxy server.\n"\
 	"  --doh-url URL        Use this DoH server for hostname resolution.\n"\
 	"  --cacert FILE        Overwrite the path to the CA certificate bundle to use.\n"\
-	"  --dns-servers LIST   Comma-separated list of DNS servers to use. [default: the embedded recursive resolver, falling back to 8.8.8.8,8.8.4.4]\n"\
-	"  --retry COUNT        Retry idempotent requests whose transfer failed with a retryable error (send, receive or timeout failures) up to COUNT times, when no response bytes were delivered to the client yet. [default: 0]\n"\
+	"  --dns-servers LIST   Comma-separated list of DNS servers to use. [default: local DNS resolver]\n"\
+	"  --retry COUNT        Number of times to retry failed requests. [default: 0]\n"\
 	"\n"\
 	"Note, options that take a value must use an equal sign (e.g. --host=HOST).\n"\
 

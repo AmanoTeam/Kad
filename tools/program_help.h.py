@@ -60,7 +60,7 @@ parser.add_argument(
 	"--platform",
 	metavar = "PLATFORM",
 	required = False,
-	help = "Impersonate this platform when the target is a generic Chrome, Edge or Firefox target (e.g. chrome131). Valid platforms: 'windows', 'macos', 'linux', 'android'."
+	help = "Impersonate this platform. Valid platforms: 'windows', 'macos', 'linux', 'android'."
 )
 
 parser.add_argument(
@@ -94,16 +94,17 @@ parser.add_argument(
 	"--dns-servers",
 	metavar = "LIST",
 	required = False,
-	help = "Comma-separated list of DNS servers to use. [default: the embedded recursive resolver, falling back to 8.8.8.8,8.8.4.4]"
+	help = "Comma-separated list of DNS servers to use. [default: local DNS resolver]"
 )
 
 parser.add_argument(
 	"--retry",
 	metavar = "COUNT",
 	required = False,
-	help = "Retry idempotent requests whose transfer failed with a retryable error (send, receive or timeout failures) up to COUNT times, when no response bytes were delivered to the client yet. [default: 0]"
+	help = "Number of times to retry failed requests. [default: 0]"
 )
 
+os.environ["NO_COLOR"] = "1"
 os.environ["LINES"] = "1000"
 os.environ["COLUMNS"] = "1000"
 
