@@ -3097,9 +3097,12 @@ static void curl_check_completed(void) {
 	int left = 0;
 	int status = 0;
 
+	char* url = NULL;
+
 	while ((msg = curl_multi_info_read(curl_multi, &left)) != NULL) {
 		if (msg->data.result != CURLE_OK) {
-			loggln(LOG_ERROR, "[error] curl: %s", curl_easy_strerror(msg->data.result));
+			curl_easy_getinfo(msg->easy_handle, CURLINFO_EFFECTIVE_URL, &url);
+			loggln(LOG_ERROR, "[error] curl: %s: %s", url, curl_easy_strerror(msg->data.result));
 		}
 
 		curl_easy_getinfo(msg->easy_handle, CURLINFO_PRIVATE, &data);
