@@ -79,7 +79,7 @@ set(
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/kad-jni.c"
 )
 
-if (NOT WIN32 AND NOT KAD_LIBRARY)
+if (NOT WIN32)
 	list(APPEND KAD_SOURCE_FILES "${CMAKE_CURRENT_SOURCE_DIR}/src/strdupshim.c")
 endif()
 
