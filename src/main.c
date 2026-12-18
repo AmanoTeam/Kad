@@ -2549,18 +2549,14 @@ static int client_read(transferdata_t* const data) {
 				if ((data->flags & TD_CHUNKED_REQUEST) != 0) {
 					if ((data->flags & TD_CHUNKED_REQUEST_DONE) == 0) {
 						loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_RECV_FAILURE));
-
-						client_kill(data);
-
-						return -1;
 					}
 				} else if (data->remaining > data->request.body.size) {
 					loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_RECV_FAILURE));
-
-					client_kill(data);
-
-					return -1;
 				}
+
+				client_kill(data);
+
+				return -1;
 			}
 
 			data->flags |= TD_EOF;
@@ -3069,6 +3065,10 @@ static int client_retryable(transferdata_t* const data, const CURLcode code) {
 			break;
 		default:
 			return 0;
+	}
+
+	if ((data->flags & TD_EOF) != 0) {
+		return 0;
 	}
 
 	/* the request can only be replayed while no response bytes were
