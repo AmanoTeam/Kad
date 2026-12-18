@@ -305,7 +305,7 @@ if (NOT EXISTS "${CARES_SOURCE_DIRECTORY}/.patched")
 		COMMAND patch
 		--directory=${CARES_SOURCE_DIRECTORY}
 		--strip=1
-		--input=${CMAKE_CURRENT_SOURCE_DIR}/patches/cares-hosts.patch
+		--input=${CMAKE_CURRENT_SOURCE_DIR}/patches/0001-hosts-skip-parsing-hosts-file.patch
 		COMMAND_ERROR_IS_FATAL ANY
 	)
 

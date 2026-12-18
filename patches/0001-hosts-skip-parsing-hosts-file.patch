@@ -1,0 +1,25 @@
+From 93cb7b282ad53c1ddba5f00fef6959efe52e44f8 Mon Sep 17 00:00:00 2001
+From: Kartatz <105828205+Kartatz@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 19:40:26 +0000
+Subject: [PATCH] hosts: skip parsing hosts file
+
+---
+ src/lib/ares_hosts_file.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/lib/ares_hosts_file.c b/src/lib/ares_hosts_file.c
+index 6034d574..3357f220 100644
+--- a/src/lib/ares_hosts_file.c
++++ b/src/lib/ares_hosts_file.c
+@@ -931,6 +931,8 @@ static ares_status_t ares_hosts_path(const ares_channel_t *channel,
+ 
+   *path = NULL;
+ 
++  return ARES_ENOTFOUND;
++
+   if (use_env && !(channel->flags & ARES_FLAG_NOENV)) {
+     env_hosts = ares_getenv("CARES_HOSTS");
+   }
+-- 
+2.56.1
+
