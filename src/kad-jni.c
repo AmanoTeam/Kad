@@ -55,29 +55,27 @@ JNIEXPORT jint JNICALL Java_com_amanoteam_kad_Kad_kadMain(JNIEnv* env, jclass ca
 		size = strlen(utf);
 		
 		#if defined(_WIN32) && defined(_UNICODE)
-			{
-				int wsize = MultiByteToWideChar(CP_UTF8, 0, utf, (int) size, NULL, 0);
+			int wsize = MultiByteToWideChar(CP_UTF8, 0, utf, (int) size, NULL, 0);
+
+			if (wsize == 0) {
+				(*env)->ReleaseStringUTFChars(env, item, utf);
 				
-				if (wsize == 0) {
-					(*env)->ReleaseStringUTFChars(env, item, utf);
-					
-					code = -1;
-					goto end;
-				}
-				
-				argv[index + 1] = malloc(((size_t) wsize + 1) * sizeof(wchar_t));
-				
-				if (argv[index + 1] == NULL) {
-					(*env)->ReleaseStringUTFChars(env, item, utf);
-					
-					code = -1;
-					goto end;
-				}
-				
-				MultiByteToWideChar(CP_UTF8, 0, utf, (int) size, (wchar_t*) argv[index + 1], wsize);
-				
-				((wchar_t*) argv[index + 1])[wsize] = L'\0';
+				code = -1;
+				goto end;
 			}
+
+			argv[index + 1] = malloc(((size_t) wsize + 1) * sizeof(wchar_t));
+
+			if (argv[index + 1] == NULL) {
+				(*env)->ReleaseStringUTFChars(env, item, utf);
+				
+				code = -1;
+				goto end;
+			}
+
+			MultiByteToWideChar(CP_UTF8, 0, utf, (int) size, (wchar_t*) argv[index + 1], wsize);
+
+			((wchar_t*) argv[index + 1])[wsize] = L'\0';
 		#else
 			argv[index + 1] = malloc(size + 1);
 			

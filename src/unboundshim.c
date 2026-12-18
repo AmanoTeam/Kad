@@ -250,6 +250,8 @@ static void shim_udp_callback(evutil_socket_t fd, const short events, void* cons
 		
 		int rc = 0;
 		
+		struct timeval tv = {USHIM_QUERY_TIMEOUT_MS / 1000, (USHIM_QUERY_TIMEOUT_MS % 1000) * 1000};
+
 		const int size = recvfrom(fd, (char*) buf, (int) sizeof(buf), 0, (struct sockaddr*) &client, &client_len);
 		
 		if (size == -1) {
@@ -309,11 +311,7 @@ static void shim_udp_callback(evutil_socket_t fd, const short events, void* cons
 			continue;
 		}
 		
-		{
-			struct timeval tv = {USHIM_QUERY_TIMEOUT_MS / 1000, (USHIM_QUERY_TIMEOUT_MS % 1000) * 1000};
-			
-			evtimer_add(query->timer, &tv);
-		}
+		evtimer_add(query->timer, &tv);
 		
 		shim_inflight++;
 		
@@ -391,6 +389,8 @@ uint16_t unbound_shim_start(struct event_base* const event_base) {
 	struct sockaddr_in addr = {0};
 	socklen_t addr_len = sizeof(addr);
 	
+	const int recv_buffer_size = 262144;
+
 	size_t index = 0;
 	
 	if (shim_ctx != NULL) {
@@ -443,14 +443,10 @@ uint16_t unbound_shim_start(struct event_base* const event_base) {
 		goto error;
 	}
 	
-	{
-		const int recv_buffer_size = 262144;
+	if (setsockopt(sock, SOL_SOCKET, SO_RCVBUF, (const void*) &recv_buffer_size, (socklen_t) sizeof(recv_buffer_size)) == -1) {
+		loggln(LOG_ERROR, "[unbound-shim] could not enlarge the receive socket buffer: %s", shim_sock_error());
 		
-		if (setsockopt(sock, SOL_SOCKET, SO_RCVBUF, (const void*) &recv_buffer_size, (socklen_t) sizeof(recv_buffer_size)) == -1) {
-			loggln(LOG_ERROR, "[unbound-shim] could not enlarge the receive socket buffer: %s", shim_sock_error());
-			
-			goto error;
-		}
+		goto error;
 	}
 	
 	addr.sin_family = AF_INET;
