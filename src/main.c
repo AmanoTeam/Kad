@@ -104,7 +104,7 @@ static struct event* curl_timeout_event = NULL;
 
 #define KAD_CHROME_MIN_VERSION (99)
 
-#define KAD_CHROME_MAX_VERSION (160)
+#define KAD_CHROME_MAX_VERSION (180)
 
 #define KAD_CHROME_MIN_ANDROID_VERSION (132)
 
@@ -182,7 +182,11 @@ static const char* const CHROME_BASE_TARGETS[] = {
 	"chrome124", "chrome124", "chrome124", "chrome124", "chrome124", "chrome124", "chrome124",
 	"chrome131",
 	"chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android", "chrome131_android",
-	"chrome150", "chrome150", "chrome150"
+	"chrome150", "chrome150", "chrome150",
+	"chrome152", "chrome152", "chrome152", "chrome152", "chrome152",
+	"chrome152", "chrome152", "chrome152", "chrome152", "chrome152",
+	"chrome152", "chrome152", "chrome152", "chrome152", "chrome152",
+	"chrome152", "chrome152", "chrome152", "chrome152", "chrome152"
 };
 
 /* the sec-ch-ua client hint, whose brands rotate every milestone */
@@ -240,16 +244,36 @@ static const char* const CHROME_SEC_CH_UA[] = {
 	"sec-ch-ua: \"Chromium\";v=\"148\", \"Not-A.Brand\";v=\"24\", \"Google Chrome\";v=\"148\"",
 	"sec-ch-ua: \"Chromium\";v=\"149\", \"Not-A.Brand\";v=\"24\", \"Google Chrome\";v=\"149\"",
 	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"150\", \"Google Chrome\";v=\"150\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"151\", \"Google Chrome\";v=\"151\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"152\", \"Google Chrome\";v=\"152\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"153\", \"Google Chrome\";v=\"153\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"154\", \"Google Chrome\";v=\"154\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"155\", \"Google Chrome\";v=\"155\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"157\", \"Google Chrome\";v=\"157\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"158\", \"Google Chrome\";v=\"158\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"159\", \"Google Chrome\";v=\"159\"",
-	"sec-ch-ua: \"Not;A=Brand\";v=\"8\", \"Chromium\";v=\"160\", \"Google Chrome\";v=\"160\""
+	"sec-ch-ua: \"Not=A?Brand\";v=\"99\", \"Google Chrome\";v=\"151\", \"Chromium\";v=\"151\"",
+	"sec-ch-ua: \"Chromium\";v=\"152\", \"Not?A_Brand\";v=\"24\", \"Google Chrome\";v=\"152\"",
+	"sec-ch-ua: \"Chromium\";v=\"153\", \"Not?A_Brand\";v=\"24\", \"Google Chrome\";v=\"153\"",
+	"sec-ch-ua: \"Chromium\";v=\"154\", \"Google Chrome\";v=\"154\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"155\", \"Google Chrome\";v=\"155\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"157\", \"Google Chrome\";v=\"157\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"158\", \"Google Chrome\";v=\"158\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"159\", \"Google Chrome\";v=\"159\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"160\", \"Google Chrome\";v=\"160\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"161\", \"Google Chrome\";v=\"161\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"162\", \"Google Chrome\";v=\"162\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"163\", \"Google Chrome\";v=\"163\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"164\", \"Google Chrome\";v=\"164\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"165\", \"Google Chrome\";v=\"165\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"166\", \"Google Chrome\";v=\"166\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"167\", \"Google Chrome\";v=\"167\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"168\", \"Google Chrome\";v=\"168\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"169\", \"Google Chrome\";v=\"169\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"170\", \"Google Chrome\";v=\"170\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"171\", \"Google Chrome\";v=\"171\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"172\", \"Google Chrome\";v=\"172\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"173\", \"Google Chrome\";v=\"173\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"174\", \"Google Chrome\";v=\"174\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"175\", \"Google Chrome\";v=\"175\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"176\", \"Google Chrome\";v=\"176\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"177\", \"Google Chrome\";v=\"177\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"178\", \"Google Chrome\";v=\"178\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"179\", \"Google Chrome\";v=\"179\", \"Not A(Brand\";v=\"99\"",
+	"sec-ch-ua: \"Chromium\";v=\"180\", \"Google Chrome\";v=\"180\", \"Not A(Brand\";v=\"99\""
 };
 
 /* Chrome reported its full version in the user agent until Chrome 104, where
@@ -292,9 +316,9 @@ static const char* const CHROME_ANDROID_FULL_UA_VERSIONS[] = {
 	"120.0.6099.231"
 };
 
-/* the remaining headers only changed three times: the signed-exchange quality
-   factor was lowered on Chrome 110, zstd landed on Chrome 123 and the
-   Priority header on Chrome 124 */
+/* the remaining headers only changed four times: the signed-exchange quality
+   factor was lowered on Chrome 110, zstd landed on Chrome 123, the Priority
+   header on Chrome 124 and Cache-Control on Chrome 152 */
 
 static const char* const CHROME_HEADERS_LEGACY[] = {
 	"Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9",
@@ -335,6 +359,18 @@ static const char* const CHROME_HEADERS_MODERN[] = {
 	"Accept-Encoding: gzip, deflate, br, zstd",
 	"Accept-Language: en-US,en;q=0.9",
 	"Priority: u=0, i"
+};
+
+static const char* const CHROME_HEADERS_MODERN_CACHE[] = {
+	"Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+	"Sec-Fetch-Site: none",
+	"Sec-Fetch-Mode: navigate",
+	"Sec-Fetch-User: ?1",
+	"Sec-Fetch-Dest: document",
+	"Accept-Encoding: gzip, deflate, br, zstd",
+	"Accept-Language: en-US,en;q=0.9",
+	"Priority: u=0, i",
+	"Cache-Control: max-age=0"
 };
 
 
@@ -776,6 +812,9 @@ static int set_impersonate_headers(CURL* curl, const int browser, const int vers
 	} else if (version < 124) {
 		era_headers = CHROME_HEADERS_ZSTD;
 		era_size = (sizeof(CHROME_HEADERS_ZSTD) / sizeof(CHROME_HEADERS_ZSTD[0]));
+	} else if (browser == KAD_BROWSER_CHROME && version >= 152) {
+		era_headers = CHROME_HEADERS_MODERN_CACHE;
+		era_size = (sizeof(CHROME_HEADERS_MODERN_CACHE) / sizeof(CHROME_HEADERS_MODERN_CACHE[0]));
 	} else {
 		era_headers = CHROME_HEADERS_MODERN;
 		era_size = (sizeof(CHROME_HEADERS_MODERN) / sizeof(CHROME_HEADERS_MODERN[0]));
@@ -3735,7 +3774,7 @@ int kad_main(int argc, argv_t** argv) {
 		}
 
 		if (version == 0) {
-			loggln(LOG_ERROR, "[error] --platform requires an edge (96 to 157), chrome (99 to 160) or firefox (99 to 157) target");
+			loggln(LOG_ERROR, "[error] --platform requires an edge (96 to 157), chrome (99 to 180) or firefox (99 to 157) target");
 
 			status = EXIT_FAILURE;
 			goto end;
