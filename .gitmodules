@@ -6,7 +6,7 @@
 	url = https://github.com/nghttp2/nghttp2
 [submodule "submodules/zlib"]
 	path = submodules/zlib
-	url = https://github.com/madler/zlib
+	url = https://github.com/zlib-ng/zlib-ng
 [submodule "submodules/boringssl"]
 	path = submodules/boringssl
 	url = https://github.com/google/boringssl
