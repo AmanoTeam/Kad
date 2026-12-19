@@ -14,6 +14,7 @@ char* get_app_filename(void) {
 
 	int length = 0;
 	int dirname_length = 0;
+	int status = 0;
 
 	char* app_filename = NULL;
 
@@ -30,12 +31,19 @@ char* get_app_filename(void) {
 	}
 
 	if (wai_getExecutablePath(app_filename, length, &dirname_length) == -1) {
-		free(app_filename);
-
-		return NULL;
+		status = -1;
+		goto end;
 	}
 
 	app_filename[length] = '\0';
+
+	end:;
+
+	if (status != 0) {
+		free(app_filename);
+
+		app_filename = NULL;
+	}
 
 	return app_filename;
 
@@ -67,9 +75,7 @@ char* get_app_directory(void) {
 	}
 
 	if (wai_getExecutablePath(app_filename, length, &dirname_length) == -1) {
-		free(app_filename);
-
-		return NULL;
+		goto end;
 	}
 
 	app_filename[length] = '\0';
@@ -77,16 +83,12 @@ char* get_app_directory(void) {
 	app_directory = malloc((size_t) dirname_length + 2);
 
 	if (app_directory == NULL) {
-		free(app_filename);
-
-		return NULL;
+		goto end;
 	}
 
 	memcpy(app_directory, app_filename, (size_t) dirname_length);
 
 	app_directory[dirname_length] = '\0';
-
-	free(app_filename);
 
 	name = app_directory + dirname_length;
 
@@ -100,7 +102,7 @@ char* get_app_directory(void) {
 		(namesize == 4 && (name[0] == 'x' || name[0] == 's') && strcmp(name + 1, "bin") == 0) ||
 		strcmp(name, "bin") == 0
 	)) {
-		return app_directory;
+		goto end;
 	}
 
 	offset = (int) (name - app_directory) - 1;
@@ -113,6 +115,10 @@ char* get_app_directory(void) {
 	} else {
 		app_directory[0] = '\0';
 	}
+
+	end:;
+
+	free(app_filename);
 
 	return app_directory;
 

@@ -23,7 +23,7 @@ static const char PATHSEP_DOS_S[] = "\\";
 	#if defined(_UNICODE)
 		static const wchar_t WIN10_LONG_PATH_PREFIX[] = L"\\\\?\\";
 	#endif
-	
+
 	static const char WIN10_LONG_PATH_PREFIX_S[] = "\\\\?\\";
 #endif
 

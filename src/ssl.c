@@ -104,17 +104,14 @@ int ssl_accept(ssl_context_t* context, int* wait) {
 	error = SSL_get_error(context->ssl, status);
 
 	switch (error) {
-		case SSL_ERROR_WANT_READ: {
+		case SSL_ERROR_WANT_READ:
 			*wait = SSL_WAIT_READ;
 			return 0;
-		}
-		case SSL_ERROR_WANT_WRITE: {
+		case SSL_ERROR_WANT_WRITE:
 			*wait = SSL_WAIT_WRITE;
 			return 0;
-		}
-		default: {
+		default:
 			return -1;
-		}
 	}
 
 }
@@ -141,28 +138,23 @@ static ssize_t secure_transfer(SSL* const ssl, char* const buffer, const size_t 
 		error = SSL_get_error(ssl, status);
 
 		switch (error) {
-			case SSL_ERROR_WANT_READ: {
+			case SSL_ERROR_WANT_READ:
 				*wait = SSL_WAIT_READ;
 				break;
-			}
-			case SSL_ERROR_WANT_WRITE: {
+			case SSL_ERROR_WANT_WRITE:
 				*wait = SSL_WAIT_WRITE;
 				break;
-			}
-			case SSL_ERROR_ZERO_RETURN: {
+			case SSL_ERROR_ZERO_RETURN:
 				return writing ? -1 : -2;
-			}
 #if !defined(_WIN32)
-			case SSL_ERROR_SYSCALL: {
+			case SSL_ERROR_SYSCALL:
 				if (errno == EINTR) {
 					continue;
 				}
 				return writing ? -1 : -2;
-			}
 #endif
-			default: {
+			default:
 				return -1;
-			}
 		}
 
 		return (ssize_t) offset;

@@ -712,21 +712,21 @@ static int target_version(const char* const target, const char* const browser, c
 }
 
 static int chrome_headers_append(struct curl_slist** headers, const char* const value) {
-	
+
 	struct curl_slist* item = curl_slist_append(*headers, value);
-	
+
 	if (item == NULL) {
 		curl_slist_free_all(*headers);
-		
+
 		*headers = NULL;
-		
+
 		return -1;
 	}
-	
+
 	*headers = item;
-	
+
 	return 0;
-	
+
 }
 
 static int set_impersonate_headers(CURL* curl, const int browser, const int version, const int platform) {
@@ -744,6 +744,8 @@ static int set_impersonate_headers(CURL* curl, const int browser, const int vers
 
 	size_t index = 0;
 
+	int status = -1;
+
 	if (browser == KAD_BROWSER_FIREFOX) {
 		if (version < 133) {
 			era_headers = FIREFOX_HEADERS_LEGACY;
@@ -759,93 +761,97 @@ static int set_impersonate_headers(CURL* curl, const int browser, const int vers
 		snprintf(user_agent, sizeof(user_agent), FIREFOX_UA_FORMATS[platform], version, version);
 
 		if (chrome_headers_append(&headers, user_agent) != 0) {
-			return -1;
+			goto end;
 		}
+
+		goto append_era;
+	}
+
+	if (version < 110) {
+		era_headers = CHROME_HEADERS_LEGACY;
+		era_size = (sizeof(CHROME_HEADERS_LEGACY) / sizeof(CHROME_HEADERS_LEGACY[0]));
+	} else if (version < 123) {
+		era_headers = CHROME_HEADERS_PRE_ZSTD;
+		era_size = (sizeof(CHROME_HEADERS_PRE_ZSTD) / sizeof(CHROME_HEADERS_PRE_ZSTD[0]));
+	} else if (version < 124) {
+		era_headers = CHROME_HEADERS_ZSTD;
+		era_size = (sizeof(CHROME_HEADERS_ZSTD) / sizeof(CHROME_HEADERS_ZSTD[0]));
 	} else {
-		if (version < 110) {
-			era_headers = CHROME_HEADERS_LEGACY;
-			era_size = (sizeof(CHROME_HEADERS_LEGACY) / sizeof(CHROME_HEADERS_LEGACY[0]));
-		} else if (version < 123) {
-			era_headers = CHROME_HEADERS_PRE_ZSTD;
-			era_size = (sizeof(CHROME_HEADERS_PRE_ZSTD) / sizeof(CHROME_HEADERS_PRE_ZSTD[0]));
-		} else if (version < 124) {
-			era_headers = CHROME_HEADERS_ZSTD;
-			era_size = (sizeof(CHROME_HEADERS_ZSTD) / sizeof(CHROME_HEADERS_ZSTD[0]));
+		era_headers = CHROME_HEADERS_MODERN;
+		era_size = (sizeof(CHROME_HEADERS_MODERN) / sizeof(CHROME_HEADERS_MODERN[0]));
+	}
+
+	if (browser == KAD_BROWSER_EDGE && platform == KAD_CHROME_PLATFORM_ANDROID && version <= KAD_CHROME_ANDROID_MAX_LEGACY_VERSION) {
+		if (version >= KAD_CHROME_ANDROID_MIN_LEGACY_VERSION) {
+			ua_version = CHROME_ANDROID_FULL_UA_VERSIONS[version - KAD_CHROME_ANDROID_MIN_LEGACY_VERSION];
 		} else {
-			era_headers = CHROME_HEADERS_MODERN;
-			era_size = (sizeof(CHROME_HEADERS_MODERN) / sizeof(CHROME_HEADERS_MODERN[0]));
+			snprintf(ua_version_buffer, sizeof(ua_version_buffer), "%i.0.0.0", version);
+
+			ua_version = ua_version_buffer;
 		}
 
-		if (browser == KAD_BROWSER_EDGE && platform == KAD_CHROME_PLATFORM_ANDROID && version <= KAD_CHROME_ANDROID_MAX_LEGACY_VERSION) {
-			if (version >= KAD_CHROME_ANDROID_MIN_LEGACY_VERSION) {
-				ua_version = CHROME_ANDROID_FULL_UA_VERSIONS[version - KAD_CHROME_ANDROID_MIN_LEGACY_VERSION];
-			} else {
-				snprintf(ua_version_buffer, sizeof(ua_version_buffer), "%i.0.0.0", version);
+		snprintf(user_agent, sizeof(user_agent), EDGE_ANDROID_LEGACY_UA_FORMAT, ua_version, EDGE_VERSIONS[version - KAD_EDGE_MIN_VERSION]);
+	} else {
+		ua_format = CHROME_PLATFORMS[platform].user_agent_format;
 
-				ua_version = ua_version_buffer;
-			}
-
-			snprintf(user_agent, sizeof(user_agent), EDGE_ANDROID_LEGACY_UA_FORMAT, ua_version, EDGE_VERSIONS[version - KAD_EDGE_MIN_VERSION]);
+		if (browser == KAD_BROWSER_CHROME && platform == KAD_CHROME_PLATFORM_ANDROID && version <= KAD_CHROME_ANDROID_MAX_LEGACY_VERSION) {
+			ua_format = CHROME_ANDROID_LEGACY_UA_FORMAT;
+			ua_version = CHROME_ANDROID_FULL_UA_VERSIONS[version - KAD_CHROME_ANDROID_MIN_LEGACY_VERSION];
+		} else if (version >= KAD_CHROME_MIN_VERSION && version < 104) {
+			ua_version = CHROME_FULL_UA_VERSIONS[version - KAD_CHROME_MIN_VERSION];
 		} else {
-			if (browser == KAD_BROWSER_CHROME && platform == KAD_CHROME_PLATFORM_ANDROID && version <= KAD_CHROME_ANDROID_MAX_LEGACY_VERSION) {
-				ua_format = CHROME_ANDROID_LEGACY_UA_FORMAT;
-				ua_version = CHROME_ANDROID_FULL_UA_VERSIONS[version - KAD_CHROME_ANDROID_MIN_LEGACY_VERSION];
-			} else {
-				ua_format = CHROME_PLATFORMS[platform].user_agent_format;
+			snprintf(ua_version_buffer, sizeof(ua_version_buffer), "%i.0.0.0", version);
 
-				if (version >= KAD_CHROME_MIN_VERSION && version < 104) {
-					ua_version = CHROME_FULL_UA_VERSIONS[version - KAD_CHROME_MIN_VERSION];
-				} else {
-					snprintf(ua_version_buffer, sizeof(ua_version_buffer), "%i.0.0.0", version);
-
-					ua_version = ua_version_buffer;
-				}
-			}
-
-			snprintf(user_agent, sizeof(user_agent), ua_format, ua_version);
-
-			if (browser == KAD_BROWSER_EDGE) {
-				index = strlen(user_agent);
-
-				snprintf(user_agent + index, (sizeof(user_agent) - index), (platform == KAD_CHROME_PLATFORM_ANDROID) ? " EdgA/%s" : " Edg/%s", EDGE_VERSIONS[version - KAD_EDGE_MIN_VERSION]);
-			}
+			ua_version = ua_version_buffer;
 		}
 
-		if (chrome_headers_append(&headers, (browser == KAD_BROWSER_EDGE) ? EDGE_SEC_CH_UA[version - KAD_EDGE_MIN_VERSION] : CHROME_SEC_CH_UA[version - KAD_CHROME_MIN_VERSION]) != 0 ||
-			chrome_headers_append(&headers, CHROME_PLATFORMS[platform].sec_ch_ua_mobile) != 0 ||
-			chrome_headers_append(&headers, CHROME_PLATFORMS[platform].sec_ch_ua_platform) != 0 ||
-			chrome_headers_append(&headers, "Upgrade-Insecure-Requests: 1") != 0 ||
-			chrome_headers_append(&headers, user_agent) != 0) {
-			return -1;
+		snprintf(user_agent, sizeof(user_agent), ua_format, ua_version);
+
+		if (browser == KAD_BROWSER_EDGE) {
+			index = strlen(user_agent);
+
+			snprintf(user_agent + index, (sizeof(user_agent) - index), (platform == KAD_CHROME_PLATFORM_ANDROID) ? " EdgA/%s" : " Edg/%s", EDGE_VERSIONS[version - KAD_EDGE_MIN_VERSION]);
 		}
 	}
+
+	if (chrome_headers_append(&headers, (browser == KAD_BROWSER_EDGE) ? EDGE_SEC_CH_UA[version - KAD_EDGE_MIN_VERSION] : CHROME_SEC_CH_UA[version - KAD_CHROME_MIN_VERSION]) != 0 ||
+		chrome_headers_append(&headers, CHROME_PLATFORMS[platform].sec_ch_ua_mobile) != 0 ||
+		chrome_headers_append(&headers, CHROME_PLATFORMS[platform].sec_ch_ua_platform) != 0 ||
+		chrome_headers_append(&headers, "Upgrade-Insecure-Requests: 1") != 0 ||
+		chrome_headers_append(&headers, user_agent) != 0) {
+		goto end;
+	}
+
+	append_era:;
 
 	for (index = 0; index < era_size; index++) {
 		if (chrome_headers_append(&headers, era_headers[index]) == 0) {
 			continue;
 		}
 
-		return -1;
+		goto end;
 	}
 
 	if (curl_easy_setopt(curl, CURLOPT_HTTPBASEHEADER, headers) != CURLE_OK) {
-		curl_slist_free_all(headers);
-
-		return -1;
+		goto end;
 	}
+
+	status = 0;
+
+	end:;
 
 	curl_slist_free_all(headers);
 
-	return 0;
+	return status;
 
 }
 
 #if !defined(KAD_BUILD_SHARED)
 static void sigint_handler(void) {
-	
+
 	evutil_closesocket(fd);
 	exit(EXIT_SUCCESS);
-	
+
 }
 #endif
 
@@ -925,22 +931,23 @@ static ssize_t read_insecure_chunk(const int fd, char* const buffer, const size_
 	rsize = recv(fd, buffer, size, 0);
 #endif
 
-	if (rsize == -1) {
-		if (socket_wouldblock()) {
-			*wait = SSL_WAIT_READ;
-			return 0;
-		}
-
-		return -1;
-	}
-
 	if (rsize == 0) {
 		/* orderly shutdown of the connection */
 
 		return -2;
 	}
 
-	return rsize;
+	if (rsize != -1) {
+		return rsize;
+	}
+
+	if (!socket_wouldblock()) {
+		return -1;
+	}
+
+	*wait = SSL_WAIT_READ;
+
+	return 0;
 
 }
 
@@ -955,21 +962,25 @@ static ssize_t write_insecure_chunk(const int fd, const char* const buffer, cons
 	while (offset < size) {
 		wsize = send(fd, buffer + offset, size - offset, 0);
 
-		if (wsize == -1) {
-		#if !defined(_WIN32)
-			if (errno == EINTR) {
-				continue;
-			}
-		#endif
-			if (socket_wouldblock()) {
-				*wait = SSL_WAIT_WRITE;
-				return (ssize_t) offset;
-			}
+		if (wsize != -1) {
+			offset += (size_t) wsize;
 
+			continue;
+		}
+
+	#if !defined(_WIN32)
+		if (errno == EINTR) {
+			continue;
+		}
+	#endif
+
+		if (!socket_wouldblock()) {
 			return -1;
 		}
 
-		offset += (size_t) wsize;
+		*wait = SSL_WAIT_WRITE;
+
+		return (ssize_t) offset;
 	}
 
 	return (ssize_t) offset;
@@ -1017,17 +1028,6 @@ static void client_destroy(transferdata_t* const data) {
 
 static void client_kill(transferdata_t* const data) {
 
-	if ((data->flags & TD_WEBSOCKET) != 0) {
-		ws_kill(data);
-	}
-
-	if (data->curl != NULL) {
-		curl_multi_remove_handle(curl_multi, data->curl);
-		curl_easy_cleanup(data->curl);
-
-		data->curl = NULL;
-	}
-
 	client_destroy(data);
 
 }
@@ -1039,24 +1039,25 @@ static void client_event_update(transferdata_t* const data) {
 	struct timeval tv;
 	struct timeval* timeout = NULL;
 
+	int armed = 0;
+	int reads = 0;
+
 	if (data->state == CLIENT_STATE_HANDSHAKE) {
-		if ((data->wait & SSL_WAIT_WRITE) != 0) {
-			events |= EV_WRITE;
-		} else {
-			events |= EV_READ;
-		}
+		events |= ((data->wait & SSL_WAIT_WRITE) != 0) ? EV_WRITE : EV_READ;
 	} else if (data->state == CLIENT_STATE_KEEP_ALIVE) {
 		/* drain the last response bytes, then reset for the next request */
 
 		events |= EV_WRITE;
 	} else {
-		int reads = (data->flags & TD_EOF) == 0;
+		reads = (data->flags & TD_EOF) == 0;
 
-		if (data->state == CLIENT_STATE_WEBSOCKET) {
+		if (data->state == CLIENT_STATE_WEBSOCKET && (
+			(data->flags & TD_WS_PAUSE_UP) != 0 ||
+			data->ws_pending.slength >= WS_BUFFER_MAX_SIZE)) {
 			/* the relay stops pulling from the client while the upstream
 			   connection cannot accept more data yet */
 
-			reads = reads && (data->flags & TD_WS_PAUSE_UP) == 0 && data->ws_pending.slength < WS_BUFFER_MAX_SIZE;
+			reads = 0;
 		}
 
 		if (reads) {
@@ -1082,7 +1083,7 @@ static void client_event_update(transferdata_t* const data) {
 	   actually changed; armed timeouts are remembered through the sign,
 	   as rearmed watchers would restart the lingering deadline */
 
-	int armed = timeout ? -(int) events : (int) events;
+	armed = timeout ? -(int) events : (int) events;
 
 	if (data->events == armed) {
 		return;
@@ -1130,25 +1131,31 @@ the rest of its request; returns (-1) when the client was destroyed.
 
 static int client_close_or_destroy(transferdata_t* const data) {
 
-	if ((data->flags & TD_EOF) == 0) {
-		const int chunked = (data->flags & TD_CHUNKED_REQUEST) != 0;
+	const int chunked = (data->flags & TD_CHUNKED_REQUEST) != 0;
 
-		const int pending = chunked
-			? (data->flags & TD_CHUNKED_REQUEST_DONE) == 0
-			: data->remaining > data->request.body.size;
+	int pending = 0;
 
-		if (pending) {
-			data->state = CLIENT_STATE_CLOSING;
+	if ((data->flags & TD_EOF) != 0) {
+		client_destroy(data);
 
-			client_linger_close(data);
-
-			return 0;
-		}
+		return -1;
 	}
 
-	client_destroy(data);
+	pending = chunked
+		? (data->flags & TD_CHUNKED_REQUEST_DONE) == 0
+		: data->remaining > data->request.body.size;
 
-	return -1;
+	if (!pending) {
+		client_destroy(data);
+
+		return -1;
+	}
+
+	data->state = CLIENT_STATE_CLOSING;
+
+	client_linger_close(data);
+
+	return 0;
 
 }
 
@@ -1508,8 +1515,6 @@ static int client_start_transfer(transferdata_t* const data) {
 
 	struct curl_slist* tmp = NULL;
 
-	data->retryable = true;
-
 	size_t index = 0;
 	size_t subindex = 0;
 
@@ -1526,6 +1531,8 @@ static int client_start_transfer(transferdata_t* const data) {
 	CURL* curl = NULL;
 
 	CURLMcode code = CURLM_OK;
+
+	data->retryable = true;
 
 	curl = curl_easy_init();
 
@@ -1687,9 +1694,9 @@ static int client_start_transfer(transferdata_t* const data) {
 			err = KADERR_CURL_SLIST_FAILURE;
 			goto end;
 		}
-		
+
 		header = http_headers_get(&data->request.headers, "Accept");
-		
+
 		if (header == NULL) {
 			tmp = curl_slist_append(tmp, "Accept:");
 
@@ -1710,7 +1717,7 @@ static int client_start_transfer(transferdata_t* const data) {
 			free(item);
 			item = NULL;
 		}
-		
+
 		data->headers = tmp;
 	}
 
@@ -1725,7 +1732,7 @@ static int client_start_transfer(transferdata_t* const data) {
 		}
 
 		status = 0;
-		
+
 		for (subindex = 0; subindex < sizeof(IMPERSONATE_HEADERS) / sizeof(*IMPERSONATE_HEADERS); subindex++) {
 			name = IMPERSONATE_HEADERS[subindex];
 
@@ -1842,42 +1849,38 @@ static int client_start_transfer(transferdata_t* const data) {
 			goto end;
 		}
 
-		if (content_length > 0) {
-			if (curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long) content_length) != CURLE_OK) {
-				err = KADERR_CURL_SETOPT_FAILURE;
-				goto end;
-			}
+		if (content_length > 0 && curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long) content_length) != CURLE_OK) {
+			err = KADERR_CURL_SETOPT_FAILURE;
+			goto end;
 		}
 
 		data->remaining = content_length;
 	}
 
 	switch (data->request.method) {
-		case GET: {
+		case GET:
 			value = curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L);
 			break;
-		}
-		case POST: {
+		case POST:
 			value = curl_easy_setopt(curl, CURLOPT_POST, 1L);
 			break;
-		}
-		case HEAD: {
+		case HEAD:
 			value = curl_easy_setopt(curl, CURLOPT_NOBODY, 1L);
 			break;
-		}
-		default: {
+		default:
 			if (data->request.body.size > 0 || content_length > 0 || status || data->request_size >= MAX_HTTP_HEADERS_SIZE) {
 				value = curl_easy_setopt(curl, CURLOPT_POST, 1L);
+			} else {
+				value = CURLE_OK;
+			}
 
-				if (value != CURLE_OK) {
-					break;
-				}
+			if (value != CURLE_OK) {
+				break;
 			}
 
 			name = http_method_stringify(data->request.method);
 			value = curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, name);
 			break;
-		}
 	}
 
 	if (value != CURLE_OK) {
@@ -2125,10 +2128,14 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 	char* uri = NULL;
 
 	const char* header_end = NULL;
+	const char* scheme = NULL;
+	const char* separator = NULL;
+	const char* target = NULL;
 
 	const http_header_t* header = NULL;
 
 	int code = 0;
+	int status = 0;
 
 	ssize_t offset = 0;
 
@@ -2149,9 +2156,8 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 		if (s == NULL) {
 			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
 
-			client_kill(data);
-
-			return -1;
+			status = -1;
+			goto end;
 		}
 
 		memcpy(s + data->in.slength, chunk, size);
@@ -2167,17 +2173,16 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 
 	header_end = strstr(data->in.s, CRLFCRLF);
 
-	if (header_end == NULL) {
-		if (data->in.slength >= MAX_HTTP_HEADERS_SIZE) {
-			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_HTTP_MALFORMED));
-
-			client_kill(data);
-
-			return -1;
-		}
-
+	if (header_end == NULL && data->in.slength < MAX_HTTP_HEADERS_SIZE) {
 		/* the headers are still incomplete; keep buffering */
 		return 0;
+	}
+
+	if (header_end == NULL) {
+		loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_HTTP_MALFORMED));
+
+		status = -1;
+		goto end;
 	}
 
 	header_size = (size_t) (header_end - data->in.s) + strlen(CRLFCRLF);
@@ -2185,9 +2190,8 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 	if (header_size > MAX_HTTP_HEADERS_SIZE) {
 		loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_HTTP_MALFORMED));
 
-		client_kill(data);
-
-		return -1;
+		status = -1;
+		goto end;
 	}
 
 	http_object_init(&data->request, HTTP_REQUEST);
@@ -2197,9 +2201,8 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 	if (code != KADERR_SUCCESS) {
 		loggln(LOG_ERROR, "[error] %s", strkaderr(code));
 
-		client_kill(data);
-
-		return -1;
+		status = -1;
+		goto end;
 	}
 
 	data->request_size = header_size;
@@ -2219,25 +2222,26 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 
 	if (header == NULL) {
 		header = http_headers_get(&data->request.headers, "Content-Length");
+	} else {
+		header = NULL;
+	}
 
-		if (header != NULL) {
-			errno = 0;
-			value = strtoull(header->value, &end, 10);
+	if (header != NULL) {
+		errno = 0;
+		value = strtoull(header->value, &end, 10);
 
-			while (end != NULL && (*end == ' ' || *end == '\t')) {
-				end++;
-			}
-
-			if (errno != 0 || end == header->value || end == NULL || *end != '\0' || value > (unsigned long long) SIZE_MAX) {
-				loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_HTTP_MALFORMED));
-
-				client_kill(data);
-
-				return -1;
-			}
-
-			content_length = (size_t) value;
+		while (end != NULL && (*end == ' ' || *end == '\t')) {
+			end++;
 		}
+
+		if (errno != 0 || end == header->value || end == NULL || *end != '\0' || value > (unsigned long long) SIZE_MAX) {
+			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_HTTP_MALFORMED));
+
+			status = -1;
+			goto end;
+		}
+
+		content_length = (size_t) value;
 	}
 
 	available = data->in.slength - header_size;
@@ -2247,20 +2251,15 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 
 		length = available;
 
-		if (available > 0) {
-			offset = phr_decode_chunked(&data->chunked, data->in.s + header_size, &length);
+		if (available > 0 && (offset = phr_decode_chunked(&data->chunked, data->in.s + header_size, &length)) == -1) {
+			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_HTTP_MALFORMED));
 
-			if (offset == -1) {
-				loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_HTTP_MALFORMED));
+			status = -1;
+			goto end;
+		}
 
-				client_kill(data);
-
-				return -1;
-			}
-
-			if (offset >= 0) {
-				data->flags |= TD_CHUNKED_REQUEST_DONE;
-			}
+		if (available > 0 && offset >= 0) {
+			data->flags |= TD_CHUNKED_REQUEST_DONE;
 		}
 	} else {
 		body_size = (available < content_length) ? available : content_length;
@@ -2275,9 +2274,8 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 		if (s == NULL) {
 			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
 
-			client_kill(data);
-
-			return -1;
+			status = -1;
+			goto end;
 		}
 
 		memcpy(s, data->in.s + header_size, length);
@@ -2298,14 +2296,16 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 	/* a websocket upgrade request only makes sense for HTTP/1.1 GETs
 	   without a body */
 
+	header = NULL;
+
 	if (data->request.method == GET && data->request.version == HTTP11) {
 		header = http_headers_get(&data->request.headers, "Upgrade");
+	}
 
-		if (header != NULL && evutil_ascii_strcasecmp(header->value, "websocket") == 0 &&
-			http_headers_get(&data->request.headers, "Content-Length") == NULL &&
-			http_headers_get(&data->request.headers, "Transfer-Encoding") == NULL) {
-			data->flags |= TD_WEBSOCKET;
-		}
+	if (header != NULL && evutil_ascii_strcasecmp(header->value, "websocket") == 0 &&
+		http_headers_get(&data->request.headers, "Content-Length") == NULL &&
+		http_headers_get(&data->request.headers, "Transfer-Encoding") == NULL) {
+		data->flags |= TD_WEBSOCKET;
 	}
 
 	if (data->request.method == CONNECT && (data->flags & TD_SECURE) == 0) {
@@ -2321,17 +2321,15 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 		if (client_write(data, "HTTP/1.0 200 OK\r\n\r\n", 19) != 0) {
 			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_SEND_FAILURE));
 
-			client_kill(data);
-
-			return -1;
+			status = -1;
+			goto end;
 		}
 
 		if (ssl_init(&data->context, &data->fd) == -1) {
 			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SSL_INIT_FAILURE));
 
-			client_kill(data);
-
-			return -1;
+			status = -1;
+			goto end;
 		}
 
 		data->flags |= TD_SECURE;
@@ -2344,16 +2342,15 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 		/* the request was tunneled through a TLS connection; rebuild the
 		   absolute HTTPS url from the tunnel target and the request path */
 
-		const char* scheme = ((data->flags & TD_WEBSOCKET) != 0) ? WSS_SCHEME : HTTPS_SCHEME;
+		scheme = ((data->flags & TD_WEBSOCKET) != 0) ? WSS_SCHEME : HTTPS_SCHEME;
 
 		uri = curl_maprintf("%s%s%s%s", scheme, SCHEME_SEPARATOR, data->hostname, data->request.uri);
 
 		if (uri == NULL) {
 			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
 
-			client_kill(data);
-
-			return -1;
+			status = -1;
+			goto end;
 		}
 
 		free(data->request.uri);
@@ -2362,8 +2359,7 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 		/* the request was sent to the proxy directly; rewrite its http
 		   scheme into the websocket one */
 
-		const char* separator = strstr(data->request.uri, SCHEME_SEPARATOR);
-		const char* scheme = NULL;
+		separator = strstr(data->request.uri, SCHEME_SEPARATOR);
 
 		if (separator != NULL) {
 			length = (size_t) (separator - data->request.uri);
@@ -2376,16 +2372,15 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 		}
 
 		if (scheme != NULL) {
-			const char* target = separator + strlen(SCHEME_SEPARATOR);
+			target = separator + strlen(SCHEME_SEPARATOR);
 
 			uri = curl_maprintf("%s%s%s", scheme, SCHEME_SEPARATOR, target);
 
 			if (uri == NULL) {
 				loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
 
-				client_kill(data);
-
-				return -1;
+				status = -1;
+				goto end;
 			}
 
 			free(data->request.uri);
@@ -2400,18 +2395,22 @@ static int client_request_data(transferdata_t* const data, const char* const chu
 	if (code > 0) {
 		loggln(LOG_ERROR, "[error] %s", strkaderr(code));
 
-		client_kill(data);
-
-		return -1;
+		status = -1;
+		goto end;
 	}
 
 	if (code < 0) {
-		client_kill(data);
-
-		return -1;
+		status = -1;
+		goto end;
 	}
 
-	return 0;
+	end:;
+
+	if (status != 0) {
+		client_kill(data);
+	}
+
+	return status;
 
 }
 
@@ -2469,9 +2468,11 @@ static int client_read(transferdata_t* const data) {
 	ssize_t size = 0;
 
 	size_t forward_size = 0;
+	size_t pending = 0;
 
 	int wait = 0;
 	int status = 0;
+	int incomplete = 0;
 
 	while ((data->flags & TD_EOF) == 0) {
 		if (data->state == CLIENT_STATE_HANDSHAKE) {
@@ -2530,27 +2531,27 @@ static int client_read(transferdata_t* const data) {
 			}
 
 			if (data->state == CLIENT_STATE_REQUEST) {
-				if (data->in.slength == 0) {
-					/* the client closed while idle between two requests */
+				if (data->in.slength != 0) {
+					loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_RECV_FAILURE));
 
-					client_destroy(data);
+					client_kill(data);
 
 					return -1;
 				}
 
-				loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_RECV_FAILURE));
+				/* the client closed while idle between two requests */
 
-				client_kill(data);
+				client_destroy(data);
 
 				return -1;
 			}
 
 			if (data->state == CLIENT_STATE_FORWARD) {
-				if ((data->flags & TD_CHUNKED_REQUEST) != 0) {
-					if ((data->flags & TD_CHUNKED_REQUEST_DONE) == 0) {
-						loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_RECV_FAILURE));
-					}
-				} else if (data->remaining > data->request.body.size) {
+				incomplete = ((data->flags & TD_CHUNKED_REQUEST) != 0)
+					? (data->flags & TD_CHUNKED_REQUEST_DONE) == 0
+					: data->remaining > data->request.body.size;
+
+				if (incomplete) {
 					loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_RECV_FAILURE));
 				}
 
@@ -2592,25 +2593,29 @@ static int client_read(transferdata_t* const data) {
 		   the socket, whose backpressure throttles the client */
 
 		if (data->state == CLIENT_STATE_WEBSOCKET) {
-			if (data->ws_pending.slength < WS_BUFFER_MAX_SIZE) {
-				s = realloc(data->ws_pending.s, data->ws_pending.slength + size);
+			if (data->ws_pending.slength >= WS_BUFFER_MAX_SIZE) {
+				client_event_update(data);
 
-				if (s == NULL) {
-					loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
+				break;
+			}
 
-					client_kill(data);
+			s = realloc(data->ws_pending.s, data->ws_pending.slength + size);
 
-					return -1;
-				}
+			if (s == NULL) {
+				loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
 
-				memcpy(s + data->ws_pending.slength, chunk, size);
+				client_kill(data);
 
-				data->ws_pending.s = s;
-				data->ws_pending.slength += size;
+				return -1;
+			}
 
-				if (ws_pump_send(data) != 0) {
-					return -1;
-				}
+			memcpy(s + data->ws_pending.slength, chunk, size);
+
+			data->ws_pending.s = s;
+			data->ws_pending.slength += size;
+
+			if (ws_pump_send(data) != 0) {
+				return -1;
 			}
 
 			client_event_update(data);
@@ -2625,95 +2630,97 @@ static int client_read(transferdata_t* const data) {
 			continue;
 		}
 
+		if (data->state != CLIENT_STATE_FORWARD) {
+			continue;
+		}
+
 		/* forward what is left of the request body to cURL; bytes beyond
 		   its declared size belong to the next request and are kept for
 		   the keep-alive reset */
 
-		if (data->state == CLIENT_STATE_FORWARD) {
-			if ((data->flags & TD_CHUNKED_REQUEST) != 0) {
-				if (client_chunked_decode(data, chunk, (size_t) size) != 0) {
-					client_kill(data);
+		if ((data->flags & TD_CHUNKED_REQUEST) != 0) {
+			if (client_chunked_decode(data, chunk, (size_t) size) != 0) {
+				client_kill(data);
 
-					return -1;
-				}
+				return -1;
+			}
 
-				if ((data->flags & TD_PAUSE_UP) != 0 && (data->request.body.size > 0 || (data->flags & TD_CHUNKED_REQUEST_DONE) != 0)) {
-					curl_easy_pause(data->curl, CURLPAUSE_SEND_CONT);
-
-					data->flags &= ~TD_PAUSE_UP;
-
-					if (client_kick(data) != 0) {
-						return -1;
-					}
-
-					return 0;
-				}
-
+			if ((data->flags & TD_PAUSE_UP) == 0 ||
+				(data->request.body.size == 0 && (data->flags & TD_CHUNKED_REQUEST_DONE) == 0)) {
 				continue;
 			}
 
-			forward_size = 0;
+			curl_easy_pause(data->curl, CURLPAUSE_SEND_CONT);
 
-			if (data->remaining > data->request.body.size) {
-				forward_size = data->remaining - data->request.body.size;
+			data->flags &= ~TD_PAUSE_UP;
 
-				if (forward_size > (size_t) size) {
-					forward_size = (size_t) size;
-				}
-
-				s = realloc(data->request.body.content, data->request.body.size + forward_size);
-
-				if (s == NULL) {
-					loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
-
-					client_kill(data);
-
-					return -1;
-				}
-
-				memcpy(s + data->request.body.size, chunk, forward_size);
-
-				data->request.body.content = s;
-				data->request.body.size += forward_size;
+			if (client_kick(data) != 0) {
+				return -1;
 			}
 
-			if ((data->flags & TD_KEEP_ALIVE) != 0 && forward_size < (size_t) size) {
-				const size_t pending = (size_t) size - forward_size;
-
-				s = realloc(data->in.s, data->in.slength + pending);
-
-				if (s == NULL) {
-					loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
-
-					client_kill(data);
-
-					return -1;
-				}
-
-				memcpy(s + data->in.slength, chunk + forward_size, pending);
-
-				data->in.s = s;
-				data->in.slength += pending;
-			}
-
-			/* data->remaining is only decremented as cURL consumes the
-			   buffered body, exactly like in the previous design */
-
-			if (forward_size > 0 && (data->flags & TD_PAUSE_UP) != 0) {
-				curl_easy_pause(data->curl, CURLPAUSE_SEND_CONT);
-
-				data->flags &= ~TD_PAUSE_UP;
-
-				/* the client cannot be destroyed while the transfer is
-				   being resumed, but it may be destroyed right after */
-
-				if (client_kick(data) != 0) {
-					return -1;
-				}
-
-				return 0;
-			}
+			return 0;
 		}
+
+		forward_size = 0;
+
+		if (data->remaining > data->request.body.size) {
+			forward_size = data->remaining - data->request.body.size;
+			forward_size = (forward_size > (size_t) size) ? (size_t) size : forward_size;
+
+			s = realloc(data->request.body.content, data->request.body.size + forward_size);
+
+			if (s == NULL) {
+				loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
+
+				client_kill(data);
+
+				return -1;
+			}
+
+			memcpy(s + data->request.body.size, chunk, forward_size);
+
+			data->request.body.content = s;
+			data->request.body.size += forward_size;
+		}
+
+		if ((data->flags & TD_KEEP_ALIVE) != 0 && forward_size < (size_t) size) {
+			pending = (size_t) size - forward_size;
+
+			s = realloc(data->in.s, data->in.slength + pending);
+
+			if (s == NULL) {
+				loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_MEMORY_ALLOCATE_FAILURE));
+
+				client_kill(data);
+
+				return -1;
+			}
+
+			memcpy(s + data->in.slength, chunk + forward_size, pending);
+
+			data->in.s = s;
+			data->in.slength += pending;
+		}
+
+		/* data->remaining is only decremented as cURL consumes the
+		   buffered body, exactly like in the previous design */
+
+		if (forward_size == 0 || (data->flags & TD_PAUSE_UP) == 0) {
+			continue;
+		}
+
+		curl_easy_pause(data->curl, CURLPAUSE_SEND_CONT);
+
+		data->flags &= ~TD_PAUSE_UP;
+
+		/* the client cannot be destroyed while the transfer is
+		   being resumed, but it may be destroyed right after */
+
+		if (client_kick(data) != 0) {
+			return -1;
+		}
+
+		return 0;
 	}
 
 	return 0;
@@ -2724,7 +2731,7 @@ static void client_event_cb(evutil_socket_t fd, short events, void* arg) {
 
 	transferdata_t* const data = (transferdata_t*) arg;
 
-	int dead = 0;
+	const int handshake = data->state == CLIENT_STATE_HANDSHAKE;
 
 	(void) fd;
 
@@ -2738,66 +2745,60 @@ static void client_event_cb(evutil_socket_t fd, short events, void* arg) {
 		return;
 	}
 
-	if ((events & EV_WRITE) != 0) {
-		if (data->state == CLIENT_STATE_HANDSHAKE) {
-			if (client_read(data) != 0) {
-				dead = 1;
-			}
-		} else if (client_flush(data) != 0) {
+	if ((events & EV_WRITE) != 0 && handshake && client_read(data) != 0) {
+		return;
+	}
+
+	if ((events & EV_WRITE) != 0 && !handshake) {
+		if (client_flush(data) != 0) {
 			client_kill(data);
 
-			dead = 1;
-		} else if (data->state == CLIENT_STATE_CLOSING && data->out.slength == 0) {
-			if (client_close_or_destroy(data) != 0) {
-				dead = 1;
-			}
-		} else if (data->state == CLIENT_STATE_KEEP_ALIVE && data->out.slength == 0) {
-			if (client_reset(data) != 0) {
-				dead = 1;
-			}
+			return;
+		}
+
+		if (data->state == CLIENT_STATE_CLOSING && data->out.slength == 0 && client_close_or_destroy(data) != 0) {
+			return;
+		}
+
+		if (data->state == CLIENT_STATE_KEEP_ALIVE && data->out.slength == 0 && client_reset(data) != 0) {
+			return;
 		}
 	}
 
-	if (!dead && (events & EV_READ) != 0 && data->state != CLIENT_STATE_KEEP_ALIVE) {
+	if ((events & EV_READ) != 0 && data->state != CLIENT_STATE_KEEP_ALIVE) {
 		if (client_read(data) != 0) {
-			dead = 1;
+			return;
 		}
 	}
 
-	if (!dead && (data->flags & TD_FIN) != 0 && (data->flags & TD_EOF) != 0) {
+	if ((data->flags & TD_FIN) != 0 && (data->flags & TD_EOF) != 0) {
 		/* the client finished sending after its answer was delivered */
 
 		client_destroy(data);
 
-		dead = 1;
+		return;
 	}
 
-	if (!dead) {
-		/* resume the download once the client caught up with the data that
-		   was previously buffered */
+	/* resume the download once the client caught up with the data that
+	   was previously buffered */
 
-		if (data->state == CLIENT_STATE_WEBSOCKET) {
-			if ((data->flags & TD_WS_PAUSE_DOWN) != 0 && data->out.slength < CLIENT_OUTPUT_MIN_SIZE) {
-				data->flags &= ~TD_WS_PAUSE_DOWN;
+	if (data->state == CLIENT_STATE_WEBSOCKET && (data->flags & TD_WS_PAUSE_DOWN) != 0 && data->out.slength < CLIENT_OUTPUT_MIN_SIZE) {
+		data->flags &= ~TD_WS_PAUSE_DOWN;
 
-				if (ws_pump_recv(data) != 0) {
-					dead = 1;
-				}
-			}
-		} else if ((data->flags & TD_PAUSE_DOWN) != 0 && data->curl != NULL && data->out.slength < CLIENT_OUTPUT_MIN_SIZE) {
-			curl_easy_pause(data->curl, CURLPAUSE_RECV_CONT);
+		if (ws_pump_recv(data) != 0) {
+			return;
+		}
+	} else if (data->state != CLIENT_STATE_WEBSOCKET && (data->flags & TD_PAUSE_DOWN) != 0 && data->curl != NULL && data->out.slength < CLIENT_OUTPUT_MIN_SIZE) {
+		curl_easy_pause(data->curl, CURLPAUSE_RECV_CONT);
 
-			data->flags &= ~TD_PAUSE_DOWN;
+		data->flags &= ~TD_PAUSE_DOWN;
 
-			if (client_kick(data) != 0) {
-				dead = 1;
-			}
+		if (client_kick(data) != 0) {
+			return;
 		}
 	}
 
-	if (!dead) {
-		client_event_update(data);
-	}
+	client_event_update(data);
 
 }
 
@@ -2807,7 +2808,6 @@ static void curl_socket_event_cb(evutil_socket_t fd, short events, void* arg) {
 
 	int running = 0;
 	int flags = 0;
-	int dead = 0;
 
 	CURLMcode code = CURLM_OK;
 
@@ -2817,23 +2817,17 @@ static void curl_socket_event_cb(evutil_socket_t fd, short events, void* arg) {
 		/* the relay phase of a websocket connection drives the upstream
 		   socket itself, as its transfer already completed */
 
-		if ((events & EV_WRITE) != 0) {
-			if (ws_pump_send(context->td) != 0) {
-				dead = 1;
-			}
+		if ((events & EV_WRITE) != 0 && ws_pump_send(context->td) != 0) {
+			return;
 		}
 
-		if (!dead && (events & EV_READ) != 0) {
-			if (ws_pump_recv(context->td) != 0) {
-				dead = 1;
-			}
+		if ((events & EV_READ) != 0 && ws_pump_recv(context->td) != 0) {
+			return;
 		}
 
-		if (!dead) {
-			ws_context_update(context->td);
+		ws_context_update(context->td);
 
-			client_event_update(context->td);
-		}
+		client_event_update(context->td);
 
 		return;
 	}
@@ -2894,7 +2888,7 @@ static int curl_handle_socket(CURL* easy, curl_socket_t s, int action, void* use
 	switch (action) {
 		case CURL_POLL_IN:
 		case CURL_POLL_OUT:
-		case CURL_POLL_INOUT: {
+		case CURL_POLL_INOUT:
 			context = (socketp != NULL) ? (curl_socket_context_t*) socketp : curl_socket_context_new(s);
 
 			if (context == NULL) {
@@ -2938,51 +2932,50 @@ static int curl_handle_socket(CURL* easy, curl_socket_t s, int action, void* use
 			context->events = (int) events;
 
 			break;
-		}
-		case CURL_POLL_REMOVE: {
-			if (socketp != NULL) {
-				context = (curl_socket_context_t*) socketp;
-
-				/* a websocket transfer whose handshake just succeeded stays
-				   on the multi stack for its relay phase; cURL stops tracking
-				   its socket when the transfer ends, and the context outlives
-				   that tracking, as the relay drives the socket directly */
-
-				if (context->td != NULL && context->td->ws_context == context &&
-					(context->td->flags & TD_WS_ESTABLISHED) != 0 &&
-					context->td->state != CLIENT_STATE_WEBSOCKET) {
-					event_del(context->event);
-
-					context->events = 0;
-
-					curl_multi_assign(curl_multi, s, NULL);
-
-					break;
-				}
-
-				event_del(context->event);
-				event_free(context->event);
-
-				/* the transfer data may still reference the context being
-				   released; cURL stops tracking failed handshake sockets
-				   before the transfer data itself goes away */
-
-				if (context->td != NULL && context->td->ws_context == context) {
-					context->td->ws_context = NULL;
-
-					context->td = NULL;
-				}
-
-				free(context);
-
-				curl_multi_assign(curl_multi, s, NULL);
+		case CURL_POLL_REMOVE:
+			if (socketp == NULL) {
+				break;
 			}
 
+			context = (curl_socket_context_t*) socketp;
+
+			/* a websocket transfer whose handshake just succeeded stays
+			   on the multi stack for its relay phase; cURL stops tracking
+			   its socket when the transfer ends, and the context outlives
+			   that tracking, as the relay drives the socket directly */
+
+			if (context->td != NULL && context->td->ws_context == context &&
+				(context->td->flags & TD_WS_ESTABLISHED) != 0 &&
+				context->td->state != CLIENT_STATE_WEBSOCKET) {
+				event_del(context->event);
+
+				context->events = 0;
+
+				curl_multi_assign(curl_multi, s, NULL);
+
+				break;
+			}
+
+			event_del(context->event);
+			event_free(context->event);
+
+			/* the transfer data may still reference the context being
+			   released; cURL stops tracking failed handshake sockets
+			   before the transfer data itself goes away */
+
+			if (context->td != NULL && context->td->ws_context == context) {
+				context->td->ws_context = NULL;
+
+				context->td = NULL;
+			}
+
+			free(context);
+
+			curl_multi_assign(curl_multi, s, NULL);
+
 			break;
-		}
-		default: {
+		default:
 			return -1;
-		}
 	}
 
 	return 0;
@@ -2998,17 +2991,19 @@ static int curl_handle_timeout(CURLM* multi, long timeout_ms, void* userp) {
 
 	if (timeout_ms < 0) {
 		evtimer_del(curl_timeout_event);
-	} else {
-		if (timeout_ms == 0) {
-			timeout_ms = 1;
-		}
 
-		tv.tv_sec = timeout_ms / 1000;
-		tv.tv_usec = (timeout_ms % 1000) * 1000;
-
-		evtimer_del(curl_timeout_event);
-		evtimer_add(curl_timeout_event, &tv);
+		return 0;
 	}
+
+	if (timeout_ms == 0) {
+		timeout_ms = 1;
+	}
+
+	tv.tv_sec = timeout_ms / 1000;
+	tv.tv_usec = (timeout_ms % 1000) * 1000;
+
+	evtimer_del(curl_timeout_event);
+	evtimer_add(curl_timeout_event, &tv);
 
 	return 0;
 
@@ -3086,6 +3081,57 @@ static int client_retryable(transferdata_t* const data, const CURLcode code) {
 
 }
 
+static void curl_websocket_established(transferdata_t* const data, CURL* const easy) {
+
+	curl_socket_t sockfd = CURL_SOCKET_BAD;
+
+	/* the websocket handshake succeeded; the relay phase starts
+	   now. The handle must stay on the multi stack, as removing a
+	   connect-only handle would close its connection */
+
+	if (data->ws_context == NULL) {
+		/* the socket of the upstream connection was never seen by
+		   the socket callback; take it from the transfer info */
+
+		sockfd = CURL_SOCKET_BAD;
+
+		curl_easy_getinfo(easy, CURLINFO_ACTIVESOCKET, &sockfd);
+
+		data->ws_context = (sockfd == CURL_SOCKET_BAD) ? NULL : curl_socket_context_new(sockfd);
+
+		if (data->ws_context == NULL) {
+			loggln(LOG_ERROR, "[error] %s", strkaderr((sockfd == CURL_SOCKET_BAD) ? KADERR_CURL_GETINFO_FAILURE : KADERR_MEMORY_ALLOCATE_FAILURE));
+
+			curl_multi_remove_handle(curl_multi, easy);
+			curl_easy_cleanup(easy);
+
+			data->curl = NULL;
+
+			client_destroy(data);
+
+			return;
+		}
+
+		data->ws_context->td = data;
+
+		curl_multi_assign(curl_multi, sockfd, (void*) data->ws_context);
+	}
+
+	data->state = CLIENT_STATE_WEBSOCKET;
+
+	loggln(LOG_INFO, "[info] websocket established");
+
+	ws_context_update(data);
+
+	client_event_update(data);
+
+	/* the response bytes that followed the 101 may already be
+	   buffered in the upstream connection; pump them now */
+
+	ws_pump_recv(data);
+
+}
+
 static void curl_check_completed(void) {
 
 	CURLMsg* msg = NULL;
@@ -3093,65 +3139,26 @@ static void curl_check_completed(void) {
 	transferdata_t* data = NULL;
 
 	CURLMcode code = CURLM_OK;
+	CURLcode result = CURLE_OK;
 
 	int left = 0;
 	int status = 0;
+	int chunked = 0;
 
 	char* url = NULL;
 
 	while ((msg = curl_multi_info_read(curl_multi, &left)) != NULL) {
-		if (msg->data.result != CURLE_OK) {
+		result = msg->data.result;
+
+		if (result != CURLE_OK) {
 			curl_easy_getinfo(msg->easy_handle, CURLINFO_EFFECTIVE_URL, &url);
-			loggln(LOG_ERROR, "[error] curl: %s: %s", url, curl_easy_strerror(msg->data.result));
+			loggln(LOG_ERROR, "[error] curl: %s: %s", url, curl_easy_strerror(result));
 		}
 
 		curl_easy_getinfo(msg->easy_handle, CURLINFO_PRIVATE, &data);
 
-		if ((data->flags & TD_WEBSOCKET) != 0 && (data->flags & TD_WS_ESTABLISHED) != 0 && msg->data.result == CURLE_OK) {
-			/* the websocket handshake succeeded; the relay phase starts
-			   now. The handle must stay on the multi stack, as removing a
-			   connect-only handle would close its connection */
-
-			if (data->ws_context == NULL) {
-				/* the socket of the upstream connection was never seen by
-				   the socket callback; take it from the transfer info */
-
-				curl_socket_t sockfd = CURL_SOCKET_BAD;
-
-				curl_easy_getinfo(msg->easy_handle, CURLINFO_ACTIVESOCKET, &sockfd);
-
-				data->ws_context = (sockfd == CURL_SOCKET_BAD) ? NULL : curl_socket_context_new(sockfd);
-
-				if (data->ws_context == NULL) {
-					loggln(LOG_ERROR, "[error] %s", strkaderr((sockfd == CURL_SOCKET_BAD) ? KADERR_CURL_GETINFO_FAILURE : KADERR_MEMORY_ALLOCATE_FAILURE));
-
-					curl_multi_remove_handle(curl_multi, msg->easy_handle);
-					curl_easy_cleanup(msg->easy_handle);
-
-					data->curl = NULL;
-
-					client_destroy(data);
-
-					continue;
-				}
-
-				data->ws_context->td = data;
-
-				curl_multi_assign(curl_multi, sockfd, (void*) data->ws_context);
-			}
-
-			data->state = CLIENT_STATE_WEBSOCKET;
-
-			loggln(LOG_INFO, "[info] websocket established");
-
-			ws_context_update(data);
-
-			client_event_update(data);
-
-			/* the response bytes that followed the 101 may already be
-			   buffered in the upstream connection; pump them now */
-
-			ws_pump_recv(data);
+		if ((data->flags & TD_WEBSOCKET) != 0 && (data->flags & TD_WS_ESTABLISHED) != 0 && result == CURLE_OK) {
+			curl_websocket_established(data, msg->easy_handle);
 
 			continue;
 		}
@@ -3162,7 +3169,7 @@ static void curl_check_completed(void) {
 			loggln(LOG_ERROR, "[error] %s: %s", strkaderr(KADERR_CURL_MULTI_REMOVE_FAILURE), curl_multi_strerror(code));
 		}
 
-		if (client_retryable(data, msg->data.result)) {
+		if (client_retryable(data, result)) {
 			data->retries++;
 
 			/* the transfer failed, but it is still retryable; discard any
@@ -3172,7 +3179,7 @@ static void curl_check_completed(void) {
 
 			data->flags &= ~(TD_PAUSE_DOWN | TD_PAUSE_UP);
 
-			loggln(LOG_WARN, "[warning] request to %s failed (%s), retrying (attempt %i of %i)", data->request.uri, curl_easy_strerror(msg->data.result), data->retries, retry_limit);
+			loggln(LOG_WARN, "[warning] request to %s failed (%s), retrying (attempt %i of %i)", data->request.uri, curl_easy_strerror(result), data->retries, retry_limit);
 
 			code = curl_multi_add_handle(curl_multi, msg->easy_handle);
 
@@ -3183,23 +3190,19 @@ static void curl_check_completed(void) {
 			loggln(LOG_ERROR, "[error] could not add handle to multi stack: %s", curl_multi_strerror(code));
 		}
 
-		const CURLcode result = msg->data.result;
-
 		curl_easy_cleanup(msg->easy_handle);
 
 		data->curl = NULL;
 
-		if ((data->flags & TD_CHUNKED_RESPONSE) != 0 && result == CURLE_OK) {
-			if (client_write(data, "0\r\n\r\n", 5) != 0) {
-				loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_SEND_FAILURE));
+		if ((data->flags & TD_CHUNKED_RESPONSE) != 0 && result == CURLE_OK && client_write(data, "0\r\n\r\n", 5) != 0) {
+			loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_SOCKET_SEND_FAILURE));
 
-				client_kill(data);
+			client_kill(data);
 
-				continue;
-			}
+			continue;
 		}
 
-		const int chunked = (data->flags & TD_CHUNKED_REQUEST) != 0;
+		chunked = (data->flags & TD_CHUNKED_REQUEST) != 0;
 
 		status = chunked
 			? (data->flags & TD_CHUNKED_REQUEST_DONE) != 0
@@ -3263,6 +3266,7 @@ static void accept_event_cb(evutil_socket_t listenfd, short events, void* arg) {
 
 	int cfd = -1;
 	int status = 0;
+	int nodelay = 1;
 
 	(void) events;
 	(void) arg;
@@ -3303,7 +3307,7 @@ static void accept_event_cb(evutil_socket_t listenfd, short events, void* arg) {
 			continue;
 		}
 
-		int nodelay = 1;
+		nodelay = 1;
 
 		setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, (const char*) &nodelay, sizeof(nodelay));
 
@@ -3348,11 +3352,15 @@ static void accept_event_cb(evutil_socket_t listenfd, short events, void* arg) {
 }
 
 int kad_main(int argc, argv_t** argv) {
-	
+
 	#if !defined(_WIN32)
 		struct sigaction sigpipe_action;
 	#endif
-	
+
+	#if defined(_WIN32)
+		WSADATA wsa_data = {0};
+	#endif
+
 	struct linger lingerv;
 
 	struct sockaddr* sockaddress = NULL;
@@ -3376,7 +3384,6 @@ int kad_main(int argc, argv_t** argv) {
 	int version = 0;
 
 	int code = 0;
-	int err = 0;
 
 	size_t size = 0;
 
@@ -3386,41 +3393,49 @@ int kad_main(int argc, argv_t** argv) {
 	logging_t level = LOG_QUIET;
 
 	system_error_t error = {0};
-	
+
+	uint16_t unbound_port = 0;
+
+	int status = EXIT_SUCCESS;
+	int curl_global_started = 0;
+
 	#if defined(_WIN32) && defined(_UNICODE)
 		wio_enable_unicode();
 	#endif
-	
+
 	#if defined(_WIN32)
-		WSADATA wsa_data = {0};
-		
 		if (WSAStartup(MAKEWORD(2, 2), &wsa_data) != 0) {
 			loggln(LOG_ERROR, "[error] could not initialize Winsock (error = %i)", WSAGetLastError());
-			
-			return EXIT_FAILURE;
+
+			status = EXIT_FAILURE;
+			goto end;
 		}
 	#endif
-	
+
 	#if !defined(_WIN32)
 		memset(&sigpipe_action, 0, sizeof(sigpipe_action));
-		
+
 		sigpipe_action.sa_handler = SIG_IGN;
 	#endif
-	
+
 	if (resources_increase_maxfd() == -1) {
 		loggln(LOG_ERROR, "[error] could not increase the maximum open files limit");
-		
-		return EXIT_FAILURE;
+
+		status = EXIT_FAILURE;
+		goto end;
 	}
-	
+
 	curl_global_init(CURL_GLOBAL_ALL);
+
+	curl_global_started = 1;
 
 	curl_multi = curl_multi_init();
 
 	if (curl_multi == NULL) {
 		loggln(LOG_ERROR, "[error] could not initialize multi stack");
 
-		return EXIT_FAILURE;
+		status = EXIT_FAILURE;
+		goto end;
 	}
 
 	event_base = event_base_new();
@@ -3428,7 +3443,8 @@ int kad_main(int argc, argv_t** argv) {
 	if (event_base == NULL) {
 		loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_EVENT_BASE_FAILURE));
 
-		return EXIT_FAILURE;
+		status = EXIT_FAILURE;
+		goto end;
 	}
 
 	curl_timeout_event = evtimer_new(event_base, curl_timeout_event_cb, NULL);
@@ -3436,7 +3452,8 @@ int kad_main(int argc, argv_t** argv) {
 	if (curl_timeout_event == NULL) {
 		loggln(LOG_ERROR, "[error] %s", strkaderr(KADERR_EVENT_BASE_FAILURE));
 
-		return EXIT_FAILURE;
+		status = EXIT_FAILURE;
+		goto end;
 	}
 
 	curl_multi_setopt(curl_multi, CURLMOPT_SOCKETFUNCTION, curl_handle_socket);
@@ -3446,133 +3463,124 @@ int kad_main(int argc, argv_t** argv) {
 		if (sigaction(SIGPIPE, &sigpipe_action, NULL) == -1) {
 			error = get_system_error();
 			loggln(LOG_ERROR, "[error] could not set signal handler: %s", error.message);
-			
-			return EXIT_FAILURE;
+
+			status = EXIT_FAILURE;
+			goto end;
 		}
 	#endif
-	
+
 	code = argparse_init(&argparse, argc, argv);
-	
+
 	if (code != KADERR_SUCCESS) {
 		loggln(LOG_ERROR, "[error] %s", strkaderr(code));
-		
-		return EXIT_FAILURE;
+
+		status = EXIT_FAILURE;
+		goto end;
 	}
-	
+
 	while (1) {
 		argument = argparse_getnext(&argparse);
-		
+
 		if (argument == NULL) {
 			break;
 		}
-		
+
 		if (strcmp(argument->key, "host") == 0) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			size = strlen(argument->value);
-			
+
 			if (size > (sizeof(address) - 1)) {
 				loggln(LOG_ERROR, "[error] address string exceeds max buffer size: %s", argument->value);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			strcpy(address, argument->value);
 		} else if (strcmp(argument->key, "port") == 0) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			value = atoi(argument->value);
-			
+
 			if (!(value >= 1 && value <= 65535)) {
 				loggln(LOG_ERROR, "[error] bad port number: %i", value);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			port = value;
 		} else if (strcmp(argument->key, "target") == 0) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			size = strlen(argument->value);
-			
+
 			if (size > (sizeof(target_impersonate) - 1)) {
 				loggln(LOG_ERROR, "[error] target_impersonate string exceeds max buffer size: %s", argument->value);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			strcpy(target_impersonate, argument->value);
 		} else if (strcmp(argument->key, "platform") == 0) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			size = strlen(argument->value);
-			
+
 			if (size > (sizeof(target_platform) - 1)) {
 				loggln(LOG_ERROR, "[error] target_platform string exceeds max buffer size: %s", argument->value);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			strcpy(target_platform, argument->value);
 		} else if (strcmp(argument->key, "loglevel") == 0) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			size = strlen(argument->value);
-			
+
 			if (size > (sizeof(loglevel) - 1)) {
 				loggln(LOG_ERROR, "[error] loglevel string exceeds max buffer size: %s", argument->value);
-				
-				argparse_free(&argparse);
-				
-				return EXIT_FAILURE;
+
+				status = EXIT_FAILURE;
+				goto end;
 			}
-			
+
 			strcpy(loglevel, argument->value);
 		} else if (strcmp(argument->key, "proxy") == 0) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			size = strlen(argument->value);
@@ -3580,9 +3588,8 @@ int kad_main(int argc, argv_t** argv) {
 			if (size > (sizeof(proxy_url) - 1)) {
 				loggln(LOG_ERROR, "[error] proxy url exceeds max buffer size: %s", argument->value);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			strcpy(proxy_url, argument->value);
@@ -3590,9 +3597,8 @@ int kad_main(int argc, argv_t** argv) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			size = strlen(argument->value);
@@ -3600,9 +3606,8 @@ int kad_main(int argc, argv_t** argv) {
 			if (size > (sizeof(doh_url) - 1)) {
 				loggln(LOG_ERROR, "[error] doh url exceeds max buffer size: %s", argument->value);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			strcpy(doh_url, argument->value);
@@ -3610,9 +3615,8 @@ int kad_main(int argc, argv_t** argv) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			size = strlen(argument->value);
@@ -3620,9 +3624,8 @@ int kad_main(int argc, argv_t** argv) {
 			if (size > (sizeof(dns_servers) - 1)) {
 				loggln(LOG_ERROR, "[error] dns servers string exceeds max buffer size: %s", argument->value);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			strcpy(dns_servers, argument->value);
@@ -3630,9 +3633,8 @@ int kad_main(int argc, argv_t** argv) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			value = atoi(argument->value);
@@ -3640,9 +3642,8 @@ int kad_main(int argc, argv_t** argv) {
 			if (value < KAD_RETRY_MIN || value > KAD_RETRY_MAX) {
 				loggln(LOG_ERROR, "[error] retry count out of range: %i (valid: %i to %i)", value, KAD_RETRY_MIN, KAD_RETRY_MAX);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			retry_limit = value;
@@ -3650,9 +3651,8 @@ int kad_main(int argc, argv_t** argv) {
 			if (argument->value == NULL) {
 				loggln(LOG_ERROR, "[error] %s: --%s", strkaderr(KADERR_ARGPARSE_ARGUMENT_VALUE_MISSING), argument->key);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 
 			free(ca_bundle_global);
@@ -3662,41 +3662,38 @@ int kad_main(int argc, argv_t** argv) {
 				error = get_system_error();
 				loggln(LOG_ERROR, "[error] could not allocate memory: %s", error.message);
 
-				argparse_free(&argparse);
-
-				return EXIT_FAILURE;
+				status = EXIT_FAILURE;
+				goto end;
 			}
 		} else if (strcmp(argument->key, "k") == 0 || strcmp(argument->key, "insecure") == 0) {
 			ssl_verify = 0;
 		} else if (strcmp(argument->key, "v") == 0 || strcmp(argument->key, "version") == 0) {
-			argparse_free(&argparse);
-			
 			printf("%s v%s (+%s)\n", KAD_NAME, KAD_VERSION, KAD_REPOSITORY);
-			
-			return EXIT_SUCCESS;
+
+			status = EXIT_SUCCESS;
+			goto end;
 		} else if (strcmp(argument->key, "h") == 0 || strcmp(argument->key, "help") == 0) {
-			argparse_free(&argparse);
-			
 			printf("%s\n", KAD_DESCRIPTION);
-			
-			return EXIT_SUCCESS;
+
+			status = EXIT_SUCCESS;
+			goto end;
 		}
 	}
-	
+
 	argparse_free(&argparse);
-	
+
 	if (*address == '\0') {
 		strcpy(address, KAD_DEFAULT_LISTEN_ADDRESS);
 	}
-	
+
 	if (port == 0) {
 		port = KAD_DEFAULT_LISTEN_PORT;
 	}
-	
+
 	if (*target_impersonate == '\0') {
 		strcpy(target_impersonate, KAD_DEFAULT_IMPERSONATE_TARGET);
 	}
-	
+
 	if (*target_platform == '\0') {
 		version = chrome_android_target_version(target_impersonate);
 
@@ -3716,9 +3713,8 @@ int kad_main(int argc, argv_t** argv) {
 		if (index == (int) (sizeof(CHROME_PLATFORMS) / sizeof(CHROME_PLATFORMS[0]))) {
 			loggln(LOG_ERROR, "[error] unknown platform: %s", target_platform);
 
-			argparse_free(&argparse);
-
-			return EXIT_FAILURE;
+			status = EXIT_FAILURE;
+			goto end;
 		}
 
 		version = target_version(target_impersonate, "edge", KAD_EDGE_MIN_VERSION, KAD_EDGE_MAX_VERSION);
@@ -3726,68 +3722,65 @@ int kad_main(int argc, argv_t** argv) {
 		if (version != 0) {
 			impersonate_target_base = EDGE_BASE_TARGETS[version - KAD_EDGE_MIN_VERSION];
 			impersonate_target_browser = KAD_BROWSER_EDGE;
-		} else {
-			version = target_version(target_impersonate, "chrome", KAD_CHROME_MIN_VERSION, KAD_CHROME_MAX_VERSION);
+		}
 
-			if (version != 0) {
-				impersonate_target_base = CHROME_BASE_TARGETS[version - KAD_CHROME_MIN_VERSION];
-				impersonate_target_browser = KAD_BROWSER_CHROME;
-			} else {
-				version = target_version(target_impersonate, "firefox", KAD_FIREFOX_MIN_VERSION, KAD_FIREFOX_MAX_VERSION);
+		if (version == 0 && (version = target_version(target_impersonate, "chrome", KAD_CHROME_MIN_VERSION, KAD_CHROME_MAX_VERSION)) != 0) {
+			impersonate_target_base = CHROME_BASE_TARGETS[version - KAD_CHROME_MIN_VERSION];
+			impersonate_target_browser = KAD_BROWSER_CHROME;
+		}
 
-				if (version != 0) {
-					impersonate_target_base = FIREFOX_BASE_TARGETS[version - KAD_FIREFOX_MIN_VERSION];
-					impersonate_target_browser = KAD_BROWSER_FIREFOX;
-				}
-			}
+		if (version == 0 && (version = target_version(target_impersonate, "firefox", KAD_FIREFOX_MIN_VERSION, KAD_FIREFOX_MAX_VERSION)) != 0) {
+			impersonate_target_base = FIREFOX_BASE_TARGETS[version - KAD_FIREFOX_MIN_VERSION];
+			impersonate_target_browser = KAD_BROWSER_FIREFOX;
 		}
 
 		if (version == 0) {
 			loggln(LOG_ERROR, "[error] --platform requires an edge (96 to 157), chrome (99 to 160) or firefox (99 to 157) target");
 
-			argparse_free(&argparse);
-
-			return EXIT_FAILURE;
+			status = EXIT_FAILURE;
+			goto end;
 		}
 
 		impersonate_target_version = version;
 		impersonate_target_platform = index;
 	}
-	
+
 	level = loglevel_unstringify(loglevel);
-	
+
 	if (level == LOG_STANDARD && strcmp(loglevel, "standard") != 0) {
 		loggln(LOG_ERROR, "[error] %s: %s", strkaderr(KADERR_LOGGING_INVALID_LEVEL), loglevel);
-		
-		return EXIT_FAILURE;
+
+		status = EXIT_FAILURE;
+		goto end;
 	}
-	
+
 	loglevel_set(level);
 
 	memset(&addr_in, 0, sizeof(addr_in));
-	
+
 	addr_in.sin_family = AF_INET;
 	addr_in.sin_port = htons(port);
-	
+
 	if (inet_pton(addr_in.sin_family, address, &addr_in.sin_addr) == 1) {
 		sockaddress = (struct sockaddr*) &addr_in;
 		addrsize = sizeof(addr_in);
 	}
-	
+
 	memset(&addr_in6, 0, sizeof(addr_in6));
-	
+
 	addr_in6.sin6_family = AF_INET6;
 	addr_in6.sin6_port = htons(port);
-	
+
 	if (inet_pton(addr_in6.sin6_family, address, &addr_in6.sin6_addr) == 1) {
 		sockaddress = (struct sockaddr*) &addr_in6;
 		addrsize = sizeof(addr_in6);
 	}
-	
+
 	if (sockaddress == NULL) {
 		loggln(LOG_ERROR, "[error] invalid address: %s", address);
 
-		return EXIT_FAILURE;
+		status = EXIT_FAILURE;
+		goto end;
 	}
 
 	fd = socket(sockaddress->sa_family, SOCK_STREAM, 0);
@@ -3796,7 +3789,8 @@ int kad_main(int argc, argv_t** argv) {
 		error = get_system_error();
 		loggln(LOG_ERROR, "[error] could not create socket: %s", error.message);
 
-		return EXIT_FAILURE;
+		status = EXIT_FAILURE;
+		goto end;
 	}
 
 	memset(&lingerv, 0, sizeof(lingerv));
@@ -3809,24 +3803,27 @@ int kad_main(int argc, argv_t** argv) {
 		error = get_system_error();
 		evutil_closesocket(fd);
 		loggln(LOG_ERROR, "[error] could not bind socket: %s", error.message);
-		
-		return EXIT_FAILURE;
+
+		status = EXIT_FAILURE;
+		goto end;
 	}
-	
+
 	if (listen(fd, KAD_DEFAULT_LISTEN_BACKLOG) == -1) {
 		error = get_system_error();
 		evutil_closesocket(fd);
 		loggln(LOG_ERROR, "[error] could not listen on socket: %s", error.message);
-		
-		return EXIT_FAILURE;
+
+		status = EXIT_FAILURE;
+		goto end;
 	}
-	
+
 	if (evutil_make_socket_nonblocking(fd) == -1) {
 		error = get_system_error();
 		evutil_closesocket(fd);
 		loggln(LOG_ERROR, "[error] could not set socket to non-blocking mode: %s", error.message);
 
-		return EXIT_FAILURE;
+		status = EXIT_FAILURE;
+		goto end;
 	}
 
 	listener_event = event_new(event_base, fd, EV_READ | EV_PERSIST, accept_event_cb, NULL);
@@ -3836,7 +3833,8 @@ int kad_main(int argc, argv_t** argv) {
 
 		evutil_closesocket(fd);
 
-		return EXIT_FAILURE;
+		status = EXIT_FAILURE;
+		goto end;
 	}
 
 	event_add(listener_event, NULL);
@@ -3848,7 +3846,7 @@ int kad_main(int argc, argv_t** argv) {
 	falls back to the default servers below.
 	*/
 	if (dns_servers[0] == '\0') {
-		const uint16_t unbound_port = unbound_shim_start(event_base);
+		unbound_port = unbound_shim_start(event_base);
 
 		if (unbound_port > 0) {
 			snprintf(dns_servers, sizeof(dns_servers), "127.0.0.1:%u", unbound_port);
@@ -3861,20 +3859,33 @@ int kad_main(int argc, argv_t** argv) {
 
 	event_base_dispatch(event_base);
 
+	end:;
+
 	unbound_shim_stop();
 
-	event_free(listener_event);
-	event_free(curl_timeout_event);
+	if (listener_event != NULL) {
+		event_free(listener_event);
+	}
+
+	if (curl_timeout_event != NULL) {
+		event_free(curl_timeout_event);
+	}
+
 	curl_multi_cleanup(curl_multi);
+
 	event_base_free(event_base);
 
-	curl_global_cleanup();
+	if (curl_global_started != 0) {
+		curl_global_cleanup();
+	}
 
 	sslcerts_unload_certificates();
 
 	free(ca_bundle_global);
 
-	return EXIT_SUCCESS;
+	argparse_free(&argparse);
+
+	return status;
 
 }
 

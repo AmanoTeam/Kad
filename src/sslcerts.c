@@ -37,7 +37,7 @@ static const char* const SSL_CERTIFICATE_LOCATIONS[] = {
 #endif
 };
 
-static const char BUILTIN_CA_CERT_LOCATION[] = 
+static const char BUILTIN_CA_CERT_LOCATION[] =
 	PATHSEP_M
 	"etc"
 	PATHSEP_M
@@ -48,95 +48,95 @@ static const char BUILTIN_CA_CERT_LOCATION[] =
 static char* cacert = NULL;
 
 int sslcerts_load_certificates(CURL* const curl) {
-	
+
 	int err = SSLCERTS_SUCCESS;
-	
+
 	CURLcode code = CURLE_OK;
-	
+
 	size_t index = 0;
-	
+
 	const char* location = NULL;
-	
+
 	char* app_directory = NULL;
 	char* name = NULL;
-	
+
 	code = curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
-	
+
 	if (code != CURLE_OK) {
 		err = SSLCERTS_ERROR;
 		goto end;
 	}
-	
+
 	code = curl_easy_setopt(curl, CURLOPT_CAINFO, cacert);
-	
+
 	if (code != CURLE_OK) {
 		err = SSLCERTS_ERROR;
 		goto end;
 	}
-	
+
 	if (cacert != NULL) {
 		return err;
 	}
-	
+
 	for (index = 0; index < sizeof(SSL_CERTIFICATE_LOCATIONS) / sizeof(*SSL_CERTIFICATE_LOCATIONS); index++) {
 		location = SSL_CERTIFICATE_LOCATIONS[index];
-		
+
 		if (file_exists(location) != 1) {
 			continue;
 		}
-		
+
 		cacert = strdup(location);
-		
+
 		if (cacert == NULL) {
 			err = SSLCERTS_ERROR;
 			goto end;
 		}
-		
+
 		goto end;
 	}
-	
+
 	app_directory = get_app_directory();
-	
+
 	if (app_directory == NULL) {
 		err = SSLCERTS_ERROR;
 		goto end;
 	}
-	
+
 	name = malloc(strlen(app_directory) + strlen(BUILTIN_CA_CERT_LOCATION) + 1);
-	
+
 	if (name == NULL) {
 		err = SSLCERTS_ERROR;
 		goto end;
 	}
-	
+
 	strcpy(name, app_directory);
 	strcat(name, BUILTIN_CA_CERT_LOCATION);
-	
+
 	if (file_exists(name) != 1) {
 		err = SSLCERTS_ERROR;
 		goto end;
 	}
-	
+
 	cacert = strdup(name);
-	
+
 	if (cacert == NULL) {
 		err = SSLCERTS_ERROR;
 		goto end;
 	}
-	
+
 	end:;
-	
+
 	free(app_directory);
 	free(name);
-	
+
 	code = curl_easy_setopt(curl, CURLOPT_CAINFO, cacert);
-	
+
 	if (code != CURLE_OK) {
 		err = SSLCERTS_ERROR;
 	}
-	
+
 	return err;
-	
+
 }
 
 void sslcerts_unload_certificates(void) {

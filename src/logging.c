@@ -19,7 +19,7 @@ static logging_t loglevel = LOG_VERBOSE;
 #if defined(__ANDROID__)
 
 static android_LogPriority logging_priority(const logging_t type) {
-	
+
 	switch (type) {
 		case LOG_STANDARD:
 		case LOG_INFO:
@@ -33,7 +33,7 @@ static android_LogPriority logging_priority(const logging_t type) {
 		default:
 			return ANDROID_LOG_SILENT;
 	}
-	
+
 }
 
 #endif
@@ -44,23 +44,25 @@ static void logging(
 	const char* const format,
 	va_list args
 ) {
-	
-	if (type <= loglevel || ((type == LOG_WARN || type == LOG_ERROR) && loglevel != LOG_QUIET)) {
-#if defined(__ANDROID__)
-		(void) ln;
-		
-		__android_log_vprint(logging_priority(type), LOGGING_TAG, format, args);
-#else
-		vfprintf(stderr, format, args);
-		
-		if (ln) {
-			fprintf(stderr, "\n");
-		}
-		
-		fflush(stderr);
-#endif
+
+	if (!(type <= loglevel || ((type == LOG_WARN || type == LOG_ERROR) && loglevel != LOG_QUIET))) {
+		return;
 	}
-	
+
+#if defined(__ANDROID__)
+	(void) ln;
+
+	__android_log_vprint(logging_priority(type), LOGGING_TAG, format, args);
+#else
+	vfprintf(stderr, format, args);
+
+	if (ln) {
+		fprintf(stderr, "\n");
+	}
+
+	fflush(stderr);
+#endif
+
 }
 
 void loggln(
@@ -68,14 +70,14 @@ void loggln(
 	const char* const format,
 	...
 ) {
-	
+
 	va_list list;
 	va_start(list, format);
-	
+
 	logging(type, 1, format, list);
-	
+
 	va_end(list);
-	
+
 }
 
 void logg(
@@ -83,57 +85,55 @@ void logg(
 	const char* const format,
 	...
 ) {
-	
+
 	va_list list;
 	va_start(list, format);
-	
+
 	logging(type, 0, format, list);
-	
+
 	va_end(list);
-	
+
 }
 
 
 void loglevel_set(const logging_t type) {
-	
+
 	loglevel = type;
-	
+
 }
 
 logging_t loglevel_get(void) {
-	
+
 	return loglevel;
-	
+
 }
 
 logging_t loglevel_unstringify(const char* const name) {
-	
+
 	if (strcmp(name, "quiet") == 0) {
 		return LOG_QUIET;
 	}
-	
+
 	if (strcmp(name, "standard") == 0) {
 		return LOG_STANDARD;
 	}
-	
+
 	if (strcmp(name, "warning") == 0) {
 		return LOG_WARN;
 	}
-	
+
 	if (strcmp(name, "error") == 0) {
 		return LOG_ERROR;
 	}
-	
+
 	if (strcmp(name, "info") == 0) {
 		return LOG_INFO;
 	}
-	
+
 	if (strcmp(name, "verbose") == 0) {
 		return LOG_VERBOSE;
 	}
-	
-	return LOG_STANDARD;
-	
-}
 
-	
+	return LOG_STANDARD;
+
+}
