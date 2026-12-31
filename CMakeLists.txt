@@ -19,6 +19,51 @@ set(CMAKE_POLICY_DEFAULT_CMP0069 NEW)
 set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
 set(CMAKE_POLICY_DEFAULT_CMP0126 NEW)
 
+add_compile_options(
+	-ffunction-sections
+	-fdata-sections
+	-fno-stack-protector
+	-fno-ident
+	-fcf-protection=none
+	-fvisibility=hidden
+	-fno-semantic-interposition
+	-fno-plt
+	-fno-math-errno
+	-fno-trapping-math
+	-fmerge-all-constants
+)
+
+if (NOT WIN32 AND NOT APPLE)
+	add_compile_options(
+		"$<$<COMPILE_LANGUAGE:C>:-fno-unwind-tables>"
+		"$<$<COMPILE_LANGUAGE:C>:-fno-asynchronous-unwind-tables>"
+	)
+endif()
+
+if (APPLE)
+	add_link_options(
+		"SHELL:-Xlinker -dead_strip"
+		"SHELL:-Xlinker -x"
+	)
+else()
+	add_link_options(
+		"SHELL:-Xlinker --gc-sections"
+		"SHELL:-Xlinker --strip-all"
+		"SHELL:-Xlinker --build-id=none"
+	)
+endif()
+
+find_program(KAD_GOLD_LINKER ld.gold)
+if (NOT CMAKE_CROSSCOMPILING AND KAD_GOLD_LINKER AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+	add_link_options(
+		-fuse-ld=gold
+		"SHELL:-Xlinker --icf=safe"
+	)
+	if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+		add_link_options(-no-pie)
+	endif()
+endif()
+
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
@@ -126,10 +171,40 @@ set(CURL_BROTLI ON)
 set(CURL_ZSTD ON)
 set(ENABLE_ARES ON)
 set(CURL_USE_LIBPSL OFF)
+set(CURL_DISABLE_AWS ON)
+set(CURL_DISABLE_BINDLOCAL ON)
 set(CURL_DISABLE_CRYPTO_AUTH ON)
+set(CURL_DISABLE_DICT ON)
+set(CURL_DISABLE_DIGEST_AUTH ON)
+set(CURL_DISABLE_FILE ON)
+set(CURL_DISABLE_FTP ON)
+set(CURL_DISABLE_GETOPTIONS ON)
+set(CURL_DISABLE_GOPHER ON)
+set(CURL_DISABLE_HEADERS_API ON)
 set(CURL_DISABLE_HSTS ON)
 set(CURL_DISABLE_HTTP_AUTH ON)
+set(CURL_DISABLE_HTTPSIG ON)
+set(CURL_DISABLE_IMAP ON)
+set(CURL_DISABLE_IPFS ON)
+set(CURL_DISABLE_KERBEROS_AUTH ON)
+set(CURL_DISABLE_LDAP ON)
+set(CURL_DISABLE_LDAPS ON)
+set(CURL_DISABLE_MIME ON)
+set(CURL_DISABLE_FORM_API ON)
+set(CURL_DISABLE_MQTT ON)
+set(CURL_DISABLE_NEGOTIATE_AUTH ON)
 set(CURL_DISABLE_NETRC ON)
+set(CURL_DISABLE_PARSEDATE ON)
+set(CURL_DISABLE_POP3 ON)
+set(CURL_DISABLE_PROGRESS_METER ON)
+set(CURL_DISABLE_RTSP ON)
+set(CURL_DISABLE_SHA512_256 ON)
+set(CURL_DISABLE_SMTP ON)
+set(CURL_DISABLE_SOCKETPAIR ON)
+set(CURL_DISABLE_TELNET ON)
+set(CURL_DISABLE_TFTP ON)
+set(CURL_DISABLE_TYPECHECK ON)
+set(CURL_DROP_UNUSED ON)
 set(USE_LIBIDN2 OFF)
 set(ENABLE_UNIX_SOCKETS OFF)
 set(CURL_USE_LIBSSH2 OFF)
@@ -160,6 +235,8 @@ set(ZSTD_BUILD_PROGRAMS OFF)
 set(ZSTD_BUILD_TESTS OFF)
 set(ZSTD_BUILD_STATIC ON)
 set(ZSTD_BUILD_SHARED OFF)
+set(ZSTD_BUILD_COMPRESSION OFF)
+set(ZSTD_BUILD_DICTBUILDER OFF)
 
 # BoringSSL
 set(BUILD_SHARED_LIBS OFF)
@@ -167,7 +244,9 @@ set(BUILD_STATIC_LIBS ON)
 set(ENABLE_SHARED_LIB OFF)
 set(CARES_SHARED OFF)
 set(CARES_STATIC ON)
-set(CARES_STATIC_PIC ON)
+set(CARES_STATIC_PIC OFF)
+set(CARES_BUILD_TOOLS OFF)
+set(BROTLI_BUILD_TOOLS OFF)
 
 if (CMAKE_SYSTEM_PROCESSOR MATCHES "^i[3-6]86$")
 	add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:-msse2>")
@@ -323,6 +402,7 @@ file(LOCK "${CMAKE_CURRENT_SOURCE_DIR}/lock" RELEASE)
 
 if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
 	add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:$<$<CONFIG:Release>:-fipa-pta>>)
+	add_link_options($<$<CONFIG:Release>:-fipa-pta>)
 endif()
 
 set(OPENSSL_INCLUDE_DIR "${BORINGSSL_SOURCE_DIRECTORY}/include")
@@ -687,7 +767,7 @@ endif()
 set(
 	UNBOUND_ENV
 	"CC=${CMAKE_C_COMPILER} ${UNBOUND_CC_EXTRA}"
-	"CFLAGS=${CMAKE_C_FLAGS} -O3 -fpic ${UNBOUND_CFLAGS_EXTRA}"
+	"CFLAGS=${CMAKE_C_FLAGS} -O3 -fPIC ${UNBOUND_CFLAGS_EXTRA}"
 	"CPPFLAGS=-I${CMAKE_CURRENT_BINARY_DIR}/submodules/libevent/include"
 	"LDFLAGS=-L${UNBOUND_STAGING_DIRECTORY}/ssl/lib"
 	"LIBS=${UNBOUND_PROBE_LIBS}"
@@ -779,7 +859,7 @@ if (NOT WIN32)
 	set(
 		JEMALLOC_CONFIGURE_ENV
 		"CC=${CMAKE_C_COMPILER} ${JEMALLOC_CC_EXTRA}"
-		"CFLAGS=${CMAKE_C_FLAGS} -O3 -fpic"
+		"CFLAGS=${CMAKE_C_FLAGS} -fvisibility=default"
 	)
 
 	file(MAKE_DIRECTORY "${JEMALLOC_BUILD_DIRECTORY}")
@@ -800,6 +880,9 @@ if (NOT WIN32)
 		"--enable-static"
 		"--disable-shared"
 		"--disable-cxx"
+		"--disable-stats"
+		"--disable-fill"
+		"--disable-user-config"
 	)
 
 	if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
